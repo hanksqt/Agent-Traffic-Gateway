@@ -1,0 +1,35 @@
+# Local only
+CLAUDE.md
+.claude/
+.env
+.env.*
+.secrets/
+
+# Generated lab material
+pki/out/
+run/
+lab/clab-agw/
+*.key
+*.pem
+*.p12
+*.crt
+*.bak
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
