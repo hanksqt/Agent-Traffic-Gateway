@@ -58,3 +58,16 @@ def test_rules_catch_examples() -> None:
         assert not bad_path(path), path
     header = ("-----" + "BEGIN EC PRIVATE " + "KEY-----").encode()
     assert PEM_PRIVATE_KEY.search(header)
+
+
+# Built at runtime so this file does not match itself.
+INSECURE_TLS = ("verify=" + "False", "curl" + " -k", "--" + "insecure", "CERT_" + "NONE")
+
+
+def test_no_insecure_tls_in_source() -> None:
+    hits = []
+    for path in tracked_files():
+        if path.startswith(("src/", "docker/", "scripts/", "lab/")):
+            text = (REPO_ROOT / path).read_text(encoding="utf-8", errors="replace")
+            hits += [f"{path}: {bad}" for bad in INSECURE_TLS if bad in text]
+    assert hits == []

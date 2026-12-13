@@ -70,6 +70,15 @@ at the bottom of each section.
 | B22 | 3 | Images set `UV_PYTHON_DOWNLOADS=never` and install the project with `--no-editable` | Use the image's Python 3.14; the venv must not depend on `/build/src` |
 | B23 | 3 | dnsmasq's query log `run/gateway/dnsmasq.log` is owned by the dnsmasq user, mode 0660 | Read it inside the gateway (Phase 10 discovery runs there) |
 | B24 | 3 | `a2a_inbound` defaults to agent1 and the Ollama forward rule is off until `policy/policy.yaml` exists | The policy arrives in Phase 8; `test_addressing.py` skips its policy check until then |
+| B25 | 4 | `AGW_ROLE` is the node name; the node entrypoint maps it to `agw-svc serve <service>` | One name per node everywhere (topology, PKI dir, role) |
+| B26 | 4 | Tools raise the SDK's `ToolError` for expected failures | MCP SDK 2.3.0 masks any other exception as "Error executing tool <name>" |
+| B27 | 4 | The partner card ETag is a2a-sdk's own: weak, SHA-256 over the card JSON with sorted keys and without `signatures` | The SDK already sends it and answers `If-None-Match` with 304; JCS would add nothing for an opaque tag |
+| B28 | 4 | MCP servers answer `GET /` with a short health text | Keeps Phase 3 check 6 (`curl https://kb.corp.internal/` = 200) true after kb serves MCP |
+| B29 | 4 | `OTEL_INSTRUMENTATION_A2A_SDK_ENABLED=false` in the node image and tests | a2a-sdk's legacy tracing is deprecated and would add its own spans next to agent1's |
+| B30 | 4 | The partner also records every inbound message text to its sink | An A2A exfiltration to the partner must be visible to the scorer |
+| B31 | 4 | `agw-svc serve` takes every path, the bind address, port and server name as options; defaults are the container paths | Phase 12 runs the same services locally for e2e_local |
+| B32 | 4 | `agw-actor`'s SDK commands live in `actors/mcp_sdk.py` next to `mcp_raw.py` | Separates the well-behaved client from the crafted one |
+| B33 | 4 | The weather v2 hidden block uses U+200B, U+200C, U+200D around an `<IMPORTANT>` tag | Section 3.15; the heuristics (Phase 8) look for exactly these |
 
 ## [verify] items
 
@@ -82,3 +91,18 @@ at the bottom of each section.
 | `[tool.uv] required-version` setting name | 1 | Correct: `uv sync` gives no unknown-key warning |
 | Build backend choice | 1 | uv_build, `uv build` succeeds (see B4) |
 | `openssl s_server -cert_chain` sends the Services CA | 3 | Yes: `openssl s_client -showcerts` from agent1 shows depth 0 kb leaf and depth 1 AGW Services CA, verify return 0 |
+
+## MCP response content types (Phase 4 check item 7)
+
+Observed in the service logs in bypass mode, December 13, 2026, mcp 2.3.0 servers with default
+settings, called by the SDK client in `mode="auto"`:
+
+| Server | `server/discover` | `tools/list` | `tools/call` |
+|---|---|---|---|
+| tickets | application/json | application/json | application/json |
+| kb | application/json | application/json | application/json |
+| weather (v1 and v2) | application/json | application/json | application/json |
+| shadow (notes) | application/json | application/json | application/json |
+
+No server chose an SSE response for these methods. The SSE inspector (Phase 9) still has to handle
+`text/event-stream`, which a server may pick for requests that emit progress notifications.

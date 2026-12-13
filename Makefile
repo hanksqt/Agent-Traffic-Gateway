@@ -4,7 +4,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 .PHONY: help preflight sync lint test pki images lab-up lab-down lab-status ci \
-	check-p0 check-p1 check-p2 check-p3
+	check-p0 check-p1 check-p2 check-p3 check-p4
 
 help:
 	@grep -E '^[a-z0-9-]+:' Makefile | cut -d: -f1 | sort | tr '\n' ' '; echo
@@ -74,3 +74,7 @@ check-p3:
 	uv run pytest tests/unit/test_addressing.py tests/unit/test_nft_render.py
 	uv run pytest -m lab tests/lab/test_p3_network.py
 	@echo "check-p3: PASS"
+
+check-p4:
+	uv run pytest -m lab tests/lab/test_p4_services.py -s
+	@echo "check-p4: PASS"

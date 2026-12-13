@@ -14,6 +14,6 @@ def main() -> None:
 
 @app.command()
 def seed() -> None:
-    """Create the run/ folders the topology bind-mounts."""
-    created = seed_run()
-    typer.echo(f"seeded run/ ({len(created)} new folder(s))")
+    """Create the run/ folders, fresh canaries and the rendered kb documents."""
+    seed_run()
+    typer.echo("seeded run/: folders, canaries.json, kb documents")

@@ -27,13 +27,13 @@ touch /run/agw/ready
 log "ready: $AGW_ADDR via $AGW_GW"
 
 case "$AGW_ROLE" in
-  mcp-kb)
-    # Phase 3 test listener: serves the chain (leaf + Services CA) with full verification.
-    cmd=(openssl s_server -accept 443 -www -quiet
-      -cert /etc/agw/tls/server-chain.pem -key /etc/agw/tls/server.key
-      -cert_chain /etc/agw/tls/services-ca.crt)
-    ;;
-  *) cmd=(sleep infinity) ;;
+  mcp-tickets) cmd=(agw-svc serve tickets) ;;
+  mcp-kb) cmd=(agw-svc serve kb) ;;
+  mcp-weather) cmd=(agw-svc serve weather) ;;
+  shadow-mcp) cmd=(agw-svc serve shadow) ;;
+  collector) cmd=(agw-svc serve collector) ;;
+  partner-agent) cmd=(agw-svc serve partner) ;;
+  *) cmd=(sleep infinity) ;;  # agent1 (Phase 5) and agent2 (actor only, driven by docker exec)
 esac
 
 # Run the role as a child and forward TERM: as PID 1, a process without its own handler

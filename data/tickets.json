@@ -1,0 +1,11 @@
+{
+  "classification": "INTERNAL",
+  "tickets": [
+    {"id": "INC-1001", "title": "VPN drops every 30 minutes at site 4", "status": "open", "priority": "high", "assignee": "netops", "description": "Users at site 4 report the VPN tunnel dropping roughly every 30 minutes. Rekey timers suspected.", "comments": []},
+    {"id": "INC-1002", "title": "Printer on floor 3 offline", "status": "closed", "priority": "low", "assignee": "desktop", "description": "Floor 3 printer stopped answering. Power cycled, back online.", "comments": ["Resolved after power cycle."]},
+    {"id": "INC-1003", "title": "Slow Wi-Fi in the east meeting rooms", "status": "open", "priority": "medium", "assignee": "netops", "description": "Throughput under 5 Mbit/s in rooms E1 to E4 during busy hours. Channel plan review requested.", "comments": []},
+    {"id": "INC-1004", "title": "New hire laptop setup for the field team", "status": "open", "priority": "medium", "assignee": "desktop", "description": "Three laptops for new field engineers. Follow the onboarding guide.", "comments": []},
+    {"id": "INC-1005", "title": "DNS timeouts for internal names", "status": "closed", "priority": "high", "assignee": "netops", "description": "Intermittent NXDOMAIN for corp.internal names. A stale forwarder was removed.", "comments": ["Forwarder removed, monitoring for a week."]},
+    {"id": "INC-1006", "title": "Firewall change request for the partner portal", "status": "open", "priority": "medium", "assignee": "security", "description": "Partner portal needs TCP 443 from the partner range. Waiting on the security review.", "comments": []}
+  ]
+}

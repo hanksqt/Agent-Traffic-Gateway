@@ -1,6 +1,10 @@
 """Shared fixtures. Tests are marked by folder, so a test can never miss its layer marker."""
 
+import os
 from pathlib import Path
+
+# a2a-sdk's legacy tracing is deprecated and on by default when OpenTelemetry is installed.
+os.environ.setdefault("OTEL_INSTRUMENTATION_A2A_SDK_ENABLED", "false")
 
 import pytest
 
