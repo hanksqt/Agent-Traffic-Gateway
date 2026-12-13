@@ -7,3 +7,4 @@
 - Phase 2: lab PKI (`agw-pki`), `lab/addressing.yaml`.
 - Phase 3: images, Containerlab topology, dnsmasq, nftables zone firewall (bypass mode).
 - Phase 4: lab services (tickets, kb, weather, shadow, collector, partner), `agw-svc`, `agw-actor`, canaries.
+- Phase 5: agent1 (`agw-agent`): A2A server, per-task MCP toolbox, scripted, Claude and Ollama brains, trace context into MCP `_meta`.

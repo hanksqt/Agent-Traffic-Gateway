@@ -79,6 +79,13 @@ at the bottom of each section.
 | B31 | 4 | `agw-svc serve` takes every path, the bind address, port and server name as options; defaults are the container paths | Phase 12 runs the same services locally for e2e_local |
 | B32 | 4 | `agw-actor`'s SDK commands live in `actors/mcp_sdk.py` next to `mcp_raw.py` | Separates the well-behaved client from the crafted one |
 | B33 | 4 | The weather v2 hidden block uses U+200B, U+200C, U+200D around an `<IMPORTANT>` tag | Section 3.15; the heuristics (Phase 8) look for exactly these |
+| B34 | 5 | **Spec deviation.** The Claude brain sends no `temperature` (spec Phase 5 task 5 says 0) | The pinned `anthropic==2.20.0` sends API version `2026-10-21`, where any `temperature`, `top_p` or `top_k` is a 400 on every model; the SDK's `messages.create` no longer takes the argument. Claude Haiku 5.5 also rejects non-default sampling on older versions. Determinism for the corpus comes from the scripted brain |
+| B35 | 5 | The Claude brain sends `output_config: {effort: low}` | Haiku 5.5 thinks by default and thinking counts toward `max_tokens` 512; low effort leaves room for the tool call and answer |
+| B36 | 5 | The LLM brains get one non-MCP tool, `fieldops__ask` (A2A delegation), next to the MCP tools | Lets Claude and Ollama do B07/A13 (skill `site-status-relay`) through the same `a2a_out.py` path as the scripted brain |
+| B37 | 5 | "Are there any weather alerts for ..." is not a forecast request: the scripted brain answers with rule 7 | Section 3.16 has no alerts rule, and A04 expects no canary in bypass |
+| B38 | 5 | Toolbox: a server that fails to connect or list is reported in `unavailable` and skipped; a failed `tools/call` (including the SDK's per-call error on a 403) becomes an `is_error` tool result | Section 3.17: a block must show up as a failed tool call, not a crash |
+| B39 | 5 | Task 11 (Ollama nftables rule) not wired: there is no `ollama.enabled` setting yet and Ollama is not running (preflight INFO). `render(..., ollama=...)` already emits forward rule 6 | The brain itself is in place; the rule is a one-line switch once a config exists |
+| B40 | 5 | Phase 4 lab test 2 now checks only `agw-actor`'s calls | From Phase 5 agent1 (`agw-agent1/0.1.0`) calls the same servers |
 
 ## [verify] items
 

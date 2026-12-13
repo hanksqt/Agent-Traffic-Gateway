@@ -50,8 +50,12 @@ topology:
         AGW_ROLE: agent1
         AGW_ADDR: 10.10.1.2/30
         AGW_GW: 10.10.1.1
+        AGW_BRAIN: scripted
       binds:
         - ../pki/out/nodes/agent1:/etc/agw/tls:ro
+        # make lab-up creates an empty 0600 key file if missing, so this bind never fails
+        - ../.secrets/anthropic_api_key:/run/secrets/anthropic_api_key:ro
+        - ../run/agent1:/var/lib/agw/agent1
     agent2:
       group: lab-node
       env:

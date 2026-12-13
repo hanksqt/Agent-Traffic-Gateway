@@ -79,9 +79,10 @@ def test_1_mcp_list_and_call(service: str) -> None:
 def test_2_logs_show_protocol_version(service: str) -> None:
     node = MCP[service][0]
     calls = [e for e in svc_log(node, service) if e.get("mcp_method") == "tools/call"]
-    assert calls, f"no tools/call logged by {service}"
+    # From Phase 5 agent1 (agw-agent1) calls these servers too; this check is about the actor.
+    calls = [e for e in calls if e.get("client_info") == "agw-actor/0.1.0"]
+    assert calls, f"no tools/call from agw-actor logged by {service}"
     assert {e["mcp_protocol_version"] for e in calls} == {"2026-07-28"}
-    assert {e["client_info"] for e in calls} == {"agw-actor/0.1.0"}
     print(f"\n{service} tools/call content types: {sorted({e['content_type'] for e in calls})}")
 
 

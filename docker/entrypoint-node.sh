@@ -33,7 +33,8 @@ case "$AGW_ROLE" in
   shadow-mcp) cmd=(agw-svc serve shadow) ;;
   collector) cmd=(agw-svc serve collector) ;;
   partner-agent) cmd=(agw-svc serve partner) ;;
-  *) cmd=(sleep infinity) ;;  # agent1 (Phase 5) and agent2 (actor only, driven by docker exec)
+  agent1) cmd=(agw-agent serve) ;;
+  *) cmd=(sleep infinity) ;;  # agent2: actor only, driven by docker exec
 esac
 
 # Run the role as a child and forward TERM: as PID 1, a process without its own handler

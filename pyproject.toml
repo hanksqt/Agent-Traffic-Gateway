@@ -41,6 +41,7 @@ agw-pki = "agw.cli.agw_pki:app"
 agw-lab = "agw.cli.agw_lab:app"
 agw-svc = "agw.services.cli:app"
 agw-actor = "agw.actors.cli:app"
+agw-agent = "agw.agent.cli:app"
 
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14"]

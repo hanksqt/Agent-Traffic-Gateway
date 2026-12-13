@@ -81,10 +81,13 @@ def test_topology_nodes_match() -> None:
 @pytest.mark.parametrize("node", LAB.nodes, ids=lambda n: n.name)
 def test_topology_env_and_binds(node: addressing.Node) -> None:
     t = NODES[node.name]
+    # Role-specific settings beyond the three addressing variables: agent1 picks its brain.
+    extra = {"AGW_BRAIN": "scripted"} if node.name == "agent1" else {}
     assert t["env"] == {
         "AGW_ROLE": node.name,
         "AGW_ADDR": str(node.address),
         "AGW_GW": str(node.gateway.ip),
+        **extra,
     }
     assert f"../pki/out/nodes/{node.name}:/etc/agw/tls:ro" in t["binds"]
     group = TOPO["topology"]["groups"][t["group"]]
