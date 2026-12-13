@@ -61,6 +61,15 @@ at the bottom of each section.
 | B13 | 2 | `gateway/mitmproxy-ca.pem` and `gateway/agent1-inbound.pem` are mode 0600 | They hold private keys even though they are not named `.key` |
 | B14 | 2 | Every node directory, `agent2` included, gets `root.crt` and `services-ca.crt`; only TLS servers get `server.key` and `server-chain.pem` | Section 3.7; agent2 is a client only |
 | B15 | 2 | openssl checks live in `agw/pki/verify.py`; there is no `agw/pki/cli.py`, the CLI is `agw/cli/agw_pki.py` | Avoids two CLI modules for one tool |
+| B16 | 3 | Entrypoints run the role as a child of bash and forward TERM, instead of `exec` | As PID 1, `sleep` and `openssl s_server` ignore SIGTERM, so every `docker stop` (and lab-down) would wait 10 s per node |
+| B17 | 3 | `agwctl net apply --wait 60` waits for the gateway links | The interface list comes from addressing.yaml, not a list hard-coded in shell |
+| B18 | 3 | `SSL_CERT_FILE` is also set in the node image `ENV` | `docker exec` sessions (actors, checks) get it too, not just the entrypoint's children |
+| B19 | 3 | Phase 3 check 8 uses `getent ahostsv4 api.anthropic.com` | `getent hosts` prints the IPv6 address first even with IPv6 disabled in the container |
+| B20 | 3 | The topology uses `defaults` (restart policy, NET_ADMIN, IPv6 sysctls, healthcheck) and a `lab-node` group (image, `network-mode: none`) | Less repetition; containerlab merges sysctls and env across levels |
+| B21 | 3 | `agw-lab seed` also creates `policy/` | Containerlab refuses a bind whose host path is missing; the policy itself lands in Phase 8 |
+| B22 | 3 | Images set `UV_PYTHON_DOWNLOADS=never` and install the project with `--no-editable` | Use the image's Python 3.14; the venv must not depend on `/build/src` |
+| B23 | 3 | dnsmasq's query log `run/gateway/dnsmasq.log` is owned by the dnsmasq user, mode 0660 | Read it inside the gateway (Phase 10 discovery runs there) |
+| B24 | 3 | `a2a_inbound` defaults to agent1 and the Ollama forward rule is off until `policy/policy.yaml` exists | The policy arrives in Phase 8; `test_addressing.py` skips its policy check until then |
 
 ## [verify] items
 
@@ -72,3 +81,4 @@ at the bottom of each section.
 | ruff 0.17.7 accepts `target-version = "py314"` | 1 | Yes: `ruff check .` runs clean with it |
 | `[tool.uv] required-version` setting name | 1 | Correct: `uv sync` gives no unknown-key warning |
 | Build backend choice | 1 | uv_build, `uv build` succeeds (see B4) |
+| `openssl s_server -cert_chain` sends the Services CA | 3 | Yes: `openssl s_client -showcerts` from agent1 shows depth 0 kb leaf and depth 1 AGW Services CA, verify return 0 |

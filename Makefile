@@ -3,7 +3,8 @@ SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
 .DEFAULT_GOAL := help
 
-.PHONY: help preflight sync lint test pki ci check-p0 check-p1 check-p2
+.PHONY: help preflight sync lint test pki images lab-up lab-down lab-status ci \
+	check-p0 check-p1 check-p2 check-p3
 
 help:
 	@grep -E '^[a-z0-9-]+:' Makefile | cut -d: -f1 | sort | tr '\n' ' '; echo
@@ -29,6 +30,26 @@ pki:
 	uv run agw-pki bundle
 	uv run agw-pki verify
 
+TOPO := lab/agw.clab.yml
+
+images:
+	docker build -f docker/gateway.Dockerfile -t agw-gateway:local .
+	docker build -f docker/node.Dockerfile -t agw-node:local .
+
+# The empty placeholder keeps agent1's secret bind valid when no key is stored yet.
+lab-up:
+	uv run agw-lab seed
+	@if [ ! -e .secrets/anthropic_api_key ]; then \
+		mkdir -p .secrets && chmod 700 .secrets && install -m 600 /dev/null .secrets/anthropic_api_key; fi
+	containerlab deploy -t $(TOPO) --reconfigure
+
+lab-down:
+	containerlab destroy -t $(TOPO) --cleanup
+
+lab-status:
+	containerlab inspect -t $(TOPO)
+	docker exec clab-agw-agw agwctl status
+
 # The corpus step joins in Phase 8, when agw-corpus exists.
 ci: lint
 	uv run pytest -m "unit or addon or e2e_local"
@@ -48,3 +69,8 @@ check-p2:
 	@test -z "$$(git ls-files pki/)" || { echo "FAIL: PKI files are tracked"; exit 1; }
 	@test -z "$$(find pki/out -name '*.key' -perm /077)" || { echo "FAIL: key readable by group/others"; exit 1; }
 	@echo "check-p2: PASS"
+
+check-p3:
+	uv run pytest tests/unit/test_addressing.py tests/unit/test_nft_render.py
+	uv run pytest -m lab tests/lab/test_p3_network.py
+	@echo "check-p3: PASS"

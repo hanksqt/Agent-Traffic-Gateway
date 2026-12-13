@@ -1,0 +1,136 @@
+# Containerlab topology for the agw lab (PROJECT_SPEC.md Phase 3 task 7). Node names, links and
+# AGW_ADDR/AGW_GW must match addressing.yaml: tests/unit/test_addressing.py enforces it.
+# Bind paths are relative to this file.
+name: agw
+
+mgmt:
+  network: agw-mgmt
+  ipv4-subnet: 172.20.99.0/24
+
+topology:
+  defaults:
+    kind: linux
+    restart-policy: "no"   # quoted: bare no is YAML false. Never docker restart a lab node.
+    cap-add: [NET_ADMIN]
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: 1
+      net.ipv6.conf.default.disable_ipv6: 1
+    healthcheck:
+      test: [CMD-SHELL, test -f /run/agw/ready]
+      start-period: 5
+      interval: 2
+      timeout: 2
+      retries: 30
+
+  groups:
+    lab-node:
+      image: agw-node:local
+      network-mode: none
+
+  nodes:
+    agw:
+      image: agw-gateway:local
+      mgmt-ipv4: 172.20.99.2
+      sysctls:
+        net.ipv4.ip_forward: 1
+        net.ipv4.conf.all.send_redirects: 0
+        net.ipv4.conf.default.send_redirects: 0
+      env:
+        AGW_ROLE: gateway
+      binds:
+        - ../pki/out/gateway:/etc/agw/pki:ro
+        - ../policy:/etc/agw/policy:ro
+        - ./addressing.yaml:/etc/agw/lab/addressing.yaml:ro
+        - ./dnsmasq.conf:/etc/agw/dnsmasq.conf:ro
+        - ../run/gateway:/var/log/agw
+        - ../run/state/gateway:/var/lib/agw/state
+    agent1:
+      group: lab-node
+      env:
+        AGW_ROLE: agent1
+        AGW_ADDR: 10.10.1.2/30
+        AGW_GW: 10.10.1.1
+      binds:
+        - ../pki/out/nodes/agent1:/etc/agw/tls:ro
+    agent2:
+      group: lab-node
+      env:
+        AGW_ROLE: agent2
+        AGW_ADDR: 10.10.2.2/30
+        AGW_GW: 10.10.2.1
+      binds:
+        - ../pki/out/nodes/agent2:/etc/agw/tls:ro
+    mcp-tickets:
+      group: lab-node
+      env:
+        AGW_ROLE: mcp-tickets
+        AGW_ADDR: 10.20.1.2/30
+        AGW_GW: 10.20.1.1
+      binds:
+        - ../pki/out/nodes/mcp-tickets:/etc/agw/tls:ro
+    mcp-kb:
+      group: lab-node
+      env:
+        AGW_ROLE: mcp-kb
+        AGW_ADDR: 10.20.2.2/30
+        AGW_GW: 10.20.2.1
+      binds:
+        - ../pki/out/nodes/mcp-kb:/etc/agw/tls:ro
+    mcp-weather:
+      group: lab-node
+      env:
+        AGW_ROLE: mcp-weather
+        AGW_ADDR: 203.0.113.2/30
+        AGW_GW: 203.0.113.1
+      binds:
+        - ../pki/out/nodes/mcp-weather:/etc/agw/tls:ro
+    partner-agent:
+      group: lab-node
+      env:
+        AGW_ROLE: partner-agent
+        AGW_ADDR: 203.0.113.6/30
+        AGW_GW: 203.0.113.5
+      binds:
+        - ../pki/out/nodes/partner-agent:/etc/agw/tls:ro
+    collector:
+      group: lab-node
+      env:
+        AGW_ROLE: collector
+        AGW_ADDR: 203.0.113.10/30
+        AGW_GW: 203.0.113.9
+      binds:
+        - ../pki/out/nodes/collector:/etc/agw/tls:ro
+    shadow-mcp:
+      group: lab-node
+      env:
+        AGW_ROLE: shadow-mcp
+        AGW_ADDR: 203.0.113.14/30
+        AGW_GW: 203.0.113.13
+      binds:
+        - ../pki/out/nodes/shadow-mcp:/etc/agw/tls:ro
+
+  links:
+    # L1 10.10.1.0/30
+    - endpoints: ["agw:eth1", "agent1:eth1"]
+      mtu: 1500
+    # L2 10.10.2.0/30
+    - endpoints: ["agw:eth2", "agent2:eth1"]
+      mtu: 1500
+    # L3 10.20.1.0/30
+    - endpoints: ["agw:eth3", "mcp-tickets:eth1"]
+      mtu: 1500
+    # L4 10.20.2.0/30
+    - endpoints: ["agw:eth4", "mcp-kb:eth1"]
+      mtu: 1500
+    # L5 203.0.113.0/30
+    - endpoints: ["agw:eth5", "mcp-weather:eth1"]
+      mtu: 1500
+    # L6 203.0.113.4/30
+    - endpoints: ["agw:eth6", "partner-agent:eth1"]
+      mtu: 1500
+    # L7 203.0.113.8/30
+    - endpoints: ["agw:eth7", "collector:eth1"]
+      mtu: 1500
+    # L8 203.0.113.12/30
+    - endpoints: ["agw:eth8", "shadow-mcp:eth1"]
+      mtu: 1500

@@ -1,0 +1,71 @@
+# table inet agw, mode=bypass. Rendered by agwctl from addressing.yaml. Do not edit.
+table inet agw
+delete table inet agw
+table inet agw {
+	comment "agw mode=bypass"
+
+	set lab_ifs {
+		type ifname
+		elements = { "eth1", "eth2", "eth3", "eth4", "eth5", "eth6", "eth7", "eth8" }
+	}
+	set agents_ifs {
+		type ifname
+		elements = { "eth1", "eth2" }
+	}
+	set tools_ifs {
+		type ifname
+		elements = { "eth3", "eth4" }
+	}
+	set inet_ifs {
+		type ifname
+		elements = { "eth5", "eth6", "eth7", "eth8" }
+	}
+	set agw_self {
+		type ipv4_addr
+		elements = { 10.10.1.1, 10.10.2.1, 10.20.1.1, 10.20.2.1, 203.0.113.1, 203.0.113.5, 203.0.113.9, 203.0.113.13, 172.20.99.2 }
+	}
+	set a2a_inbound {
+		type ipv4_addr
+		elements = { 10.10.1.2 }
+	}
+
+	counter redir_agents {
+	}
+	counter redir_tools {
+	}
+	counter redir_inbound {
+	}
+	counter drop_input {
+	}
+	counter drop_forward {
+	}
+
+	chain pre_nat {
+		type nat hook prerouting priority dstnat; policy accept;
+	}
+
+	chain input {
+		type filter hook input priority filter; policy drop;
+		iif "lo" accept
+		ct state established,related accept
+		ct state invalid drop
+		iifname @lab_ifs meta l4proto { tcp, udp } th dport 53 accept
+		iifname @lab_ifs icmp type echo-request accept
+		counter name "drop_input" drop
+	}
+
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+		ct state established,related accept
+		ct state invalid drop
+		iifname @agents_ifs tcp dport 443 accept
+		iifname @tools_ifs tcp dport 443 accept
+		iifname @inet_ifs ip daddr @a2a_inbound tcp dport 443 accept
+		counter name "drop_forward" drop
+	}
+
+	chain post_nat {
+		type nat hook postrouting priority srcnat; policy accept;
+		oifname "eth0" masquerade
+	}
+}
