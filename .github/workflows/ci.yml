@@ -1,0 +1,50 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# No secrets here, on purpose: ANTHROPIC_API_KEY is never set in CI.
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.15"
+          python-version: "3.14"
+          enable-cache: true
+
+      - name: Sync
+        run: uv sync --locked --all-extras
+
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Unit and addon
+        run: uv run pytest -m "unit or addon" --cov=agw --cov-report=term-missing
+
+      - name: Local end-to-end
+        if: hashFiles('tests/e2e_local/**/*.py') != ''
+        run: uv run pytest -m e2e_local
+
+      - name: Corpus (local backend)
+        if: hashFiles('corpus/**/*.yaml') != ''
+        run: |
+          uv run agw-corpus run --backend local --mode enforce --brain scripted
+          uv run agw-corpus score --require-all

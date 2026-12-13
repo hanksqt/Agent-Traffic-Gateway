@@ -1,0 +1,67 @@
+# Decisions
+
+Design decisions, environment records and answers to the spec's [verify] items. Newest entries go
+at the bottom of each section.
+
+## Design decisions (PROJECT_SPEC.md Appendix C)
+
+| # | Decision | Why | Rejected alternative |
+|---|---|---|---|
+| 1 | mitmproxy as the data plane | Python addon API, transparent mode, on-the-fly certificates, inbound certificates, test helpers in the wheel | Envoy with ext_proc (closer to production, far more setup); Squid (used in the PKI lab, no JSON-RPC awareness) |
+| 2 | Transparent interception, with explicit proxy as CI and fallback | Covers agents that were never configured; explicit mode gives CI without Docker | Explicit only (misses unconfigured agents) |
+| 3 | One gateway, star of routed /30s, static routes | Every flow crosses the gateway; nothing to learn that is not the point | VLANs or BGP (decoration for this project) |
+| 4 | `network-mode: none` nodes | No management side door around the gateway | Default bridge plus routes (a second path exists) |
+| 5 | ECDSA PKI, two name-constrained subordinate CAs | Fast minting, separation of real identities and inspection, fail closed outside lab names | One flat CA (a leaked key could sign anything) |
+| 6 | Inbound inspection with agent1's own key | The partner sees the real identity, like PAN-OS SSL Inbound Inspection | Forward-style minting inbound (would break a pinning partner) |
+| 7 | Passthrough for the Anthropic API | Never decrypt the API key; vendor traffic is out of scope | Decrypting it (key exposure in the gateway) |
+| 8 | `lazy` connections and `upstream_cert=false` | Blocked requests never reach the destination | `eager` (a SYN and TLS reach blocked hosts) |
+| 9 | Evaluate all rules, then decide | Full evidence per event, stable corpus results | First match wins |
+| 10 | JCS plus SHA-256 pins with stored definitions | Canonical, explainable diffs | Hash of raw bytes (breaks on key order or whitespace) |
+| 11 | Quarantine by filtering `tools/list` | The model never reads poisoned text; other tools keep working | Blocking the whole server |
+| 12 | Boundary stamping with `replace` | External trace context cannot steer correlation | Trusting incoming `traceparent` |
+| 13 | FLOW-001 plus DLP-002 | Prevention independent of wording, plus containment when the link is lost | DLP only (beaten by paraphrase) |
+| 14 | Classification lines as sensitivity labels | Simple, visible, like real label-based DLP | Labeling whole tools (too coarse: kb mixes public and confidential) |
+| 15 | Deterministic scripted brain for the corpus | Results measure the gateway, not model mood | LLM-only corpus (flaky, costs money in CI) |
+| 16 | ECS-named JSON Lines | SIEM-friendly without running a SIEM | A database or Elasticsearch (heavy for a laptop) |
+| 17 | Python 3.14 | Newest version all core packages support; `uuid.uuid7()` | 3.13 (works too, no `uuid7`) |
+| 18 | `-31403` for policy blocks, `-32020` for header mismatch | Outside the JSON-RPC reserved range; reuse the spec's own mismatch error | Reusing `-32000` range codes |
+| 19 | IPv4 only | Smaller surface, simpler rules | Dual stack (nothing new to learn here) |
+| 20 | uv with exact pins and a lockfile | Reproducible builds in images and CI | pip without a lock |
+
+## Environment (recorded in Phase 0, December 13, 2026)
+
+| Component | Version |
+|---|---|
+| WSL | 3.0.5 (WSL 2 distro) |
+| WSL kernel | 6.18.58.1-microsoft-standard-WSL2 |
+| Distro | Ubuntu 26.04 LTS, systemd as PID 1 |
+| Docker | Docker CE 29.8.1, native engine (not Docker Desktop) |
+| Containerlab | v0.83.0 |
+| uv | 0.13.15 |
+| Python | 3.14.11 (uv-managed) |
+| Kernel modules | `nft_redir`, `nft_ct` loaded, persisted in `/etc/modules-load.d/agw.conf` |
+| Resources | 9.7 GiB RAM, 8 CPUs, 986 GB free disk |
+
+## Build-time decisions
+
+| # | Phase | Decision | Why |
+|---|---|---|---|
+| B1 | 0 | Preflight passes any 6.x kernel, not only 6.6.x | The host runs 6.18; nft redirect and ct exist in every 6.x line. Other majors WARN |
+| B2 | 0 | Preflight's nft redirect test runs on the host when root, otherwise in a throwaway user+net namespace (`unshare -rn`) | Same kernel code path, no root needed, cannot touch Docker's host rules |
+| B3 | 0 | Preflight FAILs below 7.5 GiB RAM or 15 GB free disk; WARNs below 4 CPUs; WARNs on an empty key file; adds a WARN-only DNS check for api.anthropic.com | Spec table plus Appendix B watch out on VPN DNS |
+| B4 | 1 | Build backend `uv_build>=0.13.15,<0.14` with `module-name = "agw"` | Same toolchain as the pinned uv; `uv build` produces a wheel with the `agw` package |
+| B5 | 1 | `[project.scripts]` grows phase by phase; only `agwctl` exists in Phase 1 | Entry points never point at modules that do not exist yet |
+| B6 | 1 | Test layer markers come from the folder (`tests/conftest.py`) | A test cannot be left without its layer marker |
+| B7 | 1 | CI e2e and corpus steps skip with `hashFiles(...) != ''` until their folders have files | Phase 1 task 6 |
+| B8 | 1 | MIT license | None of the other portfolio repos declares a license |
+
+## [verify] items
+
+| Item | Phase | Result |
+|---|---|---|
+| Versioned uv installer URL `https://astral.sh/uv/0.13.15/install.sh` | 0 | Works: redirects to the 0.13.15 release installer (`APP_VERSION="0.13.15"`) |
+| Spend limit setting in the Claude Console | 0 | Open: check in the Console by hand. Fallback: watch `usage.jsonl` |
+| Small Ollama model with `tools` | 0 | Skipped: Ollama is optional and not installed |
+| ruff 0.17.7 accepts `target-version = "py314"` | 1 | Yes: `ruff check .` runs clean with it |
+| `[tool.uv] required-version` setting name | 1 | Correct: `uv sync` gives no unknown-key warning |
+| Build backend choice | 1 | uv_build, `uv build` succeeds (see B4) |
