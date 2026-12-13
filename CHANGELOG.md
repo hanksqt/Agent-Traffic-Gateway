@@ -9,3 +9,4 @@
 - Phase 4: lab services (tickets, kb, weather, shadow, collector, partner), `agw-svc`, `agw-actor`, canaries.
 - Phase 5: agent1 (`agw-agent`): A2A server, per-task MCP toolbox, scripted, Claude and Ollama brains, trace context into MCP `_meta`.
 - Phase 6: transparent interception in monitor mode (observe only): mitmdump addon, events, `agwctl mode|status|capture|events|fixtures`, lab capture fixtures.
+- Phase 7: protocol parsers (JSON-RPC, headers, MCP, A2A, SSE, classify, textwalk), 99% covered.
