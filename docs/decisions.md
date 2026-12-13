@@ -54,6 +54,13 @@ at the bottom of each section.
 | B6 | 1 | Test layer markers come from the folder (`tests/conftest.py`) | A test cannot be left without its layer marker |
 | B7 | 1 | CI e2e and corpus steps skip with `hashFiles(...) != ''` until their folders have files | Phase 1 task 6 |
 | B8 | 1 | MIT license | None of the other portfolio repos declares a license |
+| B9 | 2 | `lab/addressing.yaml` and `agw.addressing` are written in Phase 2, ahead of Phase 3 | `agw-pki issue-all` reads the server names from it; Phase 3 adds the drift test |
+| B10 | 2 | `make pki` runs `bundle` between `issue-all` and `verify`, and runs `init` only when `pki/out/ca` is missing | Section 4.5 lists init, issue-all, verify; without bundle the gateway files never exist, and a second `init` would fail |
+| B11 | 2 | `issue-all` keeps a leaf still signed by the current Services CA unless `--force` | A re-run does not churn keys under a running lab; after `init --force` every leaf is re-issued automatically |
+| B12 | 2 | Root-signed certificates use SHA-384, Services and Forward Trust signed leaves use SHA-256 | Hash matches the signing curve (P-384, P-256) |
+| B13 | 2 | `gateway/mitmproxy-ca.pem` and `gateway/agent1-inbound.pem` are mode 0600 | They hold private keys even though they are not named `.key` |
+| B14 | 2 | Every node directory, `agent2` included, gets `root.crt` and `services-ca.crt`; only TLS servers get `server.key` and `server-chain.pem` | Section 3.7; agent2 is a client only |
+| B15 | 2 | openssl checks live in `agw/pki/verify.py`; there is no `agw/pki/cli.py`, the CLI is `agw/cli/agw_pki.py` | Avoids two CLI modules for one tool |
 
 ## [verify] items
 

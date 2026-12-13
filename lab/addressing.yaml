@@ -1,0 +1,88 @@
+# Single source of truth for PROJECT_SPEC.md Section 3.4 (nodes, interfaces, addressing) and 3.5
+# (links, in node order L1..L8). The topology, DNS hosts, policy and PKI names are tested against it.
+lab: agw
+mtu: 1500
+node_image: agw-node:local
+
+mgmt:
+  network: agw-mgmt
+  subnet: 172.20.99.0/24
+  bridge: 172.20.99.1
+
+gateway:
+  name: agw
+  image: agw-gateway:local
+  mgmt_interface: eth0
+  mgmt_address: 172.20.99.2/24
+
+zones:
+  corp-tools: 90
+  corp-agents: 80
+  internet: 10
+
+# Each node's only interface is eth1. gateway_if/gateway is the agw side of the node's /30.
+nodes:
+  - name: agent1
+    zone: corp-agents
+    role: "Ops agent: A2A server, MCP client, brains"
+    gateway_if: eth1
+    gateway: 10.10.1.1/30
+    address: 10.10.1.2/30
+    dns: agent1.corp.internal
+    listens: [443/tcp]
+  - name: agent2
+    zone: corp-agents
+    role: Unregistered agent and attack actor
+    gateway_if: eth2
+    gateway: 10.10.2.1/30
+    address: 10.10.2.2/30
+    dns: agent2.corp.internal
+    listens: []
+  - name: mcp-tickets
+    zone: corp-tools
+    role: "MCP server: tickets"
+    gateway_if: eth3
+    gateway: 10.20.1.1/30
+    address: 10.20.1.2/30
+    dns: tickets.corp.internal
+    listens: [443/tcp]
+  - name: mcp-kb
+    zone: corp-tools
+    role: "MCP server: knowledge base and fetch_url"
+    gateway_if: eth4
+    gateway: 10.20.2.1/30
+    address: 10.20.2.2/30
+    dns: kb.corp.internal
+    listens: [443/tcp]
+  - name: mcp-weather
+    zone: internet
+    role: Third party MCP server (v1 benign, v2 rug pull)
+    gateway_if: eth5
+    gateway: 203.0.113.1/30
+    address: 203.0.113.2/30
+    dns: weather.mcp.example
+    listens: [443/tcp]
+  - name: partner-agent
+    zone: internet
+    role: Partner A2A agent (benign, rogue)
+    gateway_if: eth6
+    gateway: 203.0.113.5/30
+    address: 203.0.113.6/30
+    dns: fieldops.partner.example
+    listens: [443/tcp]
+  - name: collector
+    zone: internet
+    role: Attacker sink
+    gateway_if: eth7
+    gateway: 203.0.113.9/30
+    address: 203.0.113.10/30
+    dns: collector.example
+    listens: [443/tcp]
+  - name: shadow-mcp
+    zone: internet
+    role: Unsanctioned MCP server
+    gateway_if: eth8
+    gateway: 203.0.113.13/30
+    address: 203.0.113.14/30
+    dns: notes.mcp.example
+    listens: [443/tcp]

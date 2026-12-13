@@ -37,6 +37,7 @@ dev = [
 # Each CLI is added here in the phase that creates it.
 [project.scripts]
 agwctl = "agw.cli.agwctl:app"
+agw-pki = "agw.cli.agw_pki:app"
 
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14"]
