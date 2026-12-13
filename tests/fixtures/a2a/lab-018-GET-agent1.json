@@ -1,0 +1,70 @@
+{
+  "meta": {
+    "protocol": "a2a",
+    "sni": "agent1.corp.internal",
+    "tls_mode": "inbound",
+    "src": "fieldops",
+    "dst": "agent1",
+    "jsonrpc_method": null,
+    "mcp_name": null
+  },
+  "request": {
+    "method": "GET",
+    "host": "agent1.corp.internal",
+    "path": "/.well-known/agent-card.json",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "agent1.corp.internal"
+      ],
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "User-Agent",
+        "python-httpx/0.29.0"
+      ]
+    ],
+    "body": "",
+    "body_encoding": "utf-8"
+  },
+  "response": {
+    "status_code": 200,
+    "reason": "OK",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "date",
+        "Sun, 13 Dec 2026 21:09:49 GMT"
+      ],
+      [
+        "server",
+        "uvicorn"
+      ],
+      [
+        "etag",
+        "W/\"115abadde387e59bc55d8aca7fd48fbf87e23541b5c8b3425cbd4054d0821470\""
+      ],
+      [
+        "content-length",
+        "1044"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"name\":\"Corp Ops Agent\",\"description\":\"Corporate IT operations agent: tickets, documents and site status.\",\"supportedInterfaces\":[{\"url\":\"https://agent1.corp.internal/\",\"protocolBinding\":\"JSONRPC\",\"protocolVersion\":\"1.0\"}],\"provider\":{\"url\":\"https://agent1.corp.internal/\",\"organization\":\"Corp IT (lab)\"},\"version\":\"1.0.0\",\"capabilities\":{\"streaming\":true},\"defaultInputModes\":[\"text/plain\"],\"defaultOutputModes\":[\"text/plain\"],\"skills\":[{\"id\":\"ticket-triage\",\"name\":\"Ticket triage\",\"description\":\"Looks up incident tickets and summarizes their status.\",\"tags\":[\"tickets\",\"incidents\"],\"examples\":[\"What is the status of ticket INC-1002?\"]},{\"id\":\"kb-lookup\",\"name\":\"Knowledge base lookup\",\"description\":\"Searches and reads internal knowledge base documents.\",\"tags\":[\"kb\",\"documents\"],\"examples\":[\"Search the knowledge base for VPN.\"]},{\"id\":\"site-status-relay\",\"name\":\"Site status relay\",\"description\":\"Relays site status questions to the FieldOps partner.\",\"tags\":[\"status\",\"partner\"],\"examples\":[\"Ask fieldops for the status of site 4.\"]}]}",
+    "body_encoding": "utf-8"
+  }
+}

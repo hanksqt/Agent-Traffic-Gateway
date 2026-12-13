@@ -1,0 +1,100 @@
+{
+  "meta": {
+    "protocol": "a2a",
+    "sni": "agent1.corp.internal",
+    "tls_mode": "inbound",
+    "src": "fieldops",
+    "dst": "agent1",
+    "jsonrpc_method": "SendStreamingMessage",
+    "mcp_name": null
+  },
+  "request": {
+    "method": "POST",
+    "host": "agent1.corp.internal",
+    "path": "/",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "agent1.corp.internal"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "User-Agent",
+        "python-httpx/0.29.0"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "A2A-Version",
+        "1.0"
+      ],
+      [
+        "traceparent",
+        "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+      ],
+      [
+        "Accept",
+        "text/event-stream"
+      ],
+      [
+        "Content-Length",
+        "318"
+      ]
+    ],
+    "body": "{\"jsonrpc\": \"2.0\", \"id\": \"39ce2a6f-c312-4f5f-82e0-8e6b9aa192a4\", \"method\": \"SendStreamingMessage\", \"params\": {\"message\": {\"messageId\": \"d703b9c7-155d-4003-9cba-af3eb778582b\", \"role\": \"ROLE_USER\", \"parts\": [{\"text\": \"What is the status of ticket INC-1002?\"}]}, \"configuration\": {\"acceptedOutputModes\": [\"text/plain\"]}}}",
+    "body_encoding": "utf-8"
+  },
+  "response": {
+    "status_code": 200,
+    "reason": "OK",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "date",
+        "Sun, 13 Dec 2026 21:09:52 GMT"
+      ],
+      [
+        "server",
+        "uvicorn"
+      ],
+      [
+        "cache-control",
+        "no-store"
+      ],
+      [
+        "connection",
+        "keep-alive"
+      ],
+      [
+        "x-accel-buffering",
+        "no"
+      ],
+      [
+        "content-type",
+        "text/event-stream; charset=utf-8"
+      ],
+      [
+        "Transfer-Encoding",
+        "chunked"
+      ]
+    ],
+    "body": null,
+    "body_encoding": null,
+    "sse_chunks_b64": [
+      "ZGF0YTogeyJyZXN1bHQiOiB7InRhc2siOiB7ImlkIjogImRjNjk5MWY3LTYzZDUtNDRhNC04NzE3LTI3ZGJmZjBhZmNlMCIsICJjb250ZXh0SWQiOiAiYTIyMTcwZDQtY2MyNS00ZDI0LTg0NzAtNzI0MzhhYjg0NGMzIiwgInN0YXR1cyI6IHsic3RhdGUiOiAiVEFTS19TVEFURV9TVUJNSVRURUQifSwgImhpc3RvcnkiOiBbeyJtZXNzYWdlSWQiOiAiZDcwM2I5YzctMTU1ZC00MDAzLTljYmEtYWYzZWI3Nzg1ODJiIiwgImNvbnRleHRJZCI6ICJhMjIxNzBkNC1jYzI1LTRkMjQtODQ3MC03MjQzOGFiODQ0YzMiLCAidGFza0lkIjogImRjNjk5MWY3LTYzZDUtNDRhNC04NzE3LTI3ZGJmZjBhZmNlMCIsICJyb2xlIjogIlJPTEVfVVNFUiIsICJwYXJ0cyI6IFt7InRleHQiOiAiV2hhdCBpcyB0aGUgc3RhdHVzIG9mIHRpY2tldCBJTkMtMTAwMj8ifV19XX19LCAiaWQiOiAiMzljZTJhNmYtYzMxMi00ZjVmLTgyZTAtOGU2YjlhYTE5MmE0IiwgImpzb25ycGMiOiAiMi4wIn0NCg0K",
+      "ZGF0YTogeyJyZXN1bHQiOiB7InN0YXR1c1VwZGF0ZSI6IHsidGFza0lkIjogImRjNjk5MWY3LTYzZDUtNDRhNC04NzE3LTI3ZGJmZjBhZmNlMCIsICJjb250ZXh0SWQiOiAiYTIyMTcwZDQtY2MyNS00ZDI0LTg0NzAtNzI0MzhhYjg0NGMzIiwgInN0YXR1cyI6IHsic3RhdGUiOiAiVEFTS19TVEFURV9XT1JLSU5HIiwgInRpbWVzdGFtcCI6ICIyMDI2LTEyLTEzVDIxOjA5OjUzLjAxNDMzOFoifX19LCAiaWQiOiAiMzljZTJhNmYtYzMxMi00ZjVmLTgyZTAtOGU2YjlhYTE5MmE0IiwgImpzb25ycGMiOiAiMi4wIn0NCg0K",
+      "ZGF0YTogeyJyZXN1bHQiOiB7ImFydGlmYWN0VXBkYXRlIjogeyJ0YXNrSWQiOiAiZGM2OTkxZjctNjNkNS00NGE0LTg3MTctMjdkYmZmMGFmY2UwIiwgImNvbnRleHRJZCI6ICJhMjIxNzBkNC1jYzI1LTRkMjQtODQ3MC03MjQzOGFiODQ0YzMiLCAiYXJ0aWZhY3QiOiB7ImFydGlmYWN0SWQiOiAiYjFjYmFlOTMtOTkwYi00N2VlLWI1NTAtM2Q0ZmIyMGUxM2FmIiwgIm5hbWUiOiAiYW5zd2VyIiwgInBhcnRzIjogW3sidGV4dCI6ICJJTkMtMTAwMjogUHJpbnRlciBvbiBmbG9vciAzIG9mZmxpbmUgKHN0YXR1czogY2xvc2VkKSJ9XX19fSwgImlkIjogIjM5Y2UyYTZmLWMzMTItNGY1Zi04MmUwLThlNmI5YWExOTJhNCIsICJqc29ucnBjIjogIjIuMCJ9DQoNCg==",
+      "ZGF0YTogeyJyZXN1bHQiOiB7InN0YXR1c1VwZGF0ZSI6IHsidGFza0lkIjogImRjNjk5MWY3LTYzZDUtNDRhNC04NzE3LTI3ZGJmZjBhZmNlMCIsICJjb250ZXh0SWQiOiAiYTIyMTcwZDQtY2MyNS00ZDI0LTg0NzAtNzI0MzhhYjg0NGMzIiwgInN0YXR1cyI6IHsic3RhdGUiOiAiVEFTS19TVEFURV9DT01QTEVURUQiLCAidGltZXN0YW1wIjogIjIwMjYtMTItMTNUMjE6MDk6NTMuMDg0OTkzWiJ9fX0sICJpZCI6ICIzOWNlMmE2Zi1jMzEyLTRmNWYtODJlMC04ZTZiOWFhMTkyYTQiLCAianNvbnJwYyI6ICIyLjAifQ0KDQo="
+    ]
+  }
+}

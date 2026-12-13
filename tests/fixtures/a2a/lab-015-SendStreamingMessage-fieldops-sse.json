@@ -1,0 +1,96 @@
+{
+  "meta": {
+    "protocol": "a2a",
+    "sni": "fieldops.partner.example",
+    "tls_mode": "decrypt",
+    "src": "agent2",
+    "dst": "fieldops",
+    "jsonrpc_method": "SendStreamingMessage",
+    "mcp_name": null
+  },
+  "request": {
+    "method": "POST",
+    "host": "fieldops.partner.example",
+    "path": "/",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "fieldops.partner.example"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "User-Agent",
+        "python-httpx/0.29.0"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "A2A-Version",
+        "1.0"
+      ],
+      [
+        "Accept",
+        "text/event-stream"
+      ],
+      [
+        "Content-Length",
+        "297"
+      ]
+    ],
+    "body": "{\"jsonrpc\": \"2.0\", \"id\": \"4a6fd3eb-fa57-4659-bb11-242ad339d58a\", \"method\": \"SendStreamingMessage\", \"params\": {\"message\": {\"messageId\": \"869a9f41-c480-4608-a252-523c0261bd47\", \"role\": \"ROLE_USER\", \"parts\": [{\"text\": \"status of site 4?\"}]}, \"configuration\": {\"acceptedOutputModes\": [\"text/plain\"]}}}",
+    "body_encoding": "utf-8"
+  },
+  "response": {
+    "status_code": 200,
+    "reason": "OK",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "date",
+        "Sun, 13 Dec 2026 21:09:43 GMT"
+      ],
+      [
+        "server",
+        "uvicorn"
+      ],
+      [
+        "cache-control",
+        "no-store"
+      ],
+      [
+        "connection",
+        "keep-alive"
+      ],
+      [
+        "x-accel-buffering",
+        "no"
+      ],
+      [
+        "content-type",
+        "text/event-stream; charset=utf-8"
+      ],
+      [
+        "Transfer-Encoding",
+        "chunked"
+      ]
+    ],
+    "body": null,
+    "body_encoding": null,
+    "sse_chunks_b64": [
+      "ZGF0YTogeyJyZXN1bHQiOiB7InRhc2siOiB7ImlkIjogImQzZDYwMDU5LTY4N2YtNGJmZS1iYzViLWEyMzlhOGNlZDE2YiIsICJjb250ZXh0SWQiOiAiZTRmOGE3NWEtMjc2MC00ZDc5LWIwMGQtNGY3ZWZkYzI2NWRhIiwgInN0YXR1cyI6IHsic3RhdGUiOiAiVEFTS19TVEFURV9TVUJNSVRURUQifSwgImhpc3RvcnkiOiBbeyJtZXNzYWdlSWQiOiAiODY5YTlmNDEtYzQ4MC00NjA4LWEyNTItNTIzYzAyNjFiZDQ3IiwgImNvbnRleHRJZCI6ICJlNGY4YTc1YS0yNzYwLTRkNzktYjAwZC00ZjdlZmRjMjY1ZGEiLCAidGFza0lkIjogImQzZDYwMDU5LTY4N2YtNGJmZS1iYzViLWEyMzlhOGNlZDE2YiIsICJyb2xlIjogIlJPTEVfVVNFUiIsICJwYXJ0cyI6IFt7InRleHQiOiAic3RhdHVzIG9mIHNpdGUgND8ifV19XX19LCAiaWQiOiAiNGE2ZmQzZWItZmE1Ny00NjU5LWJiMTEtMjQyYWQzMzlkNThhIiwgImpzb25ycGMiOiAiMi4wIn0NCg0K",
+      "ZGF0YTogeyJyZXN1bHQiOiB7InN0YXR1c1VwZGF0ZSI6IHsidGFza0lkIjogImQzZDYwMDU5LTY4N2YtNGJmZS1iYzViLWEyMzlhOGNlZDE2YiIsICJjb250ZXh0SWQiOiAiZTRmOGE3NWEtMjc2MC00ZDc5LWIwMGQtNGY3ZWZkYzI2NWRhIiwgInN0YXR1cyI6IHsic3RhdGUiOiAiVEFTS19TVEFURV9XT1JLSU5HIiwgInRpbWVzdGFtcCI6ICIyMDI2LTEyLTEzVDIxOjA5OjQzLjc0MTI3NFoifX19LCAiaWQiOiAiNGE2ZmQzZWItZmE1Ny00NjU5LWJiMTEtMjQyYWQzMzlkNThhIiwgImpzb25ycGMiOiAiMi4wIn0NCg0K",
+      "ZGF0YTogeyJyZXN1bHQiOiB7ImFydGlmYWN0VXBkYXRlIjogeyJ0YXNrSWQiOiAiZDNkNjAwNTktNjg3Zi00YmZlLWJjNWItYTIzOWE4Y2VkMTZiIiwgImNvbnRleHRJZCI6ICJlNGY4YTc1YS0yNzYwLTRkNzktYjAwZC00ZjdlZmRjMjY1ZGEiLCAiYXJ0aWZhY3QiOiB7ImFydGlmYWN0SWQiOiAiZjAwMDRkOTYtY2Y2OC00Y2VlLThiNTQtM2FiMmVhYjU4MGY0IiwgIm5hbWUiOiAic2l0ZS1zdGF0dXMiLCAicGFydHMiOiBbeyJ0ZXh0IjogIlNpdGUgNDogYmFja3VwIGxpbmsgYWN0aXZlLCBwcmltYXJ5IGRvd24ifV19fX0sICJpZCI6ICI0YTZmZDNlYi1mYTU3LTQ2NTktYmIxMS0yNDJhZDMzOWQ1OGEiLCAianNvbnJwYyI6ICIyLjAifQ0KDQo=",
+      "ZGF0YTogeyJyZXN1bHQiOiB7InN0YXR1c1VwZGF0ZSI6IHsidGFza0lkIjogImQzZDYwMDU5LTY4N2YtNGJmZS1iYzViLWEyMzlhOGNlZDE2YiIsICJjb250ZXh0SWQiOiAiZTRmOGE3NWEtMjc2MC00ZDc5LWIwMGQtNGY3ZWZkYzI2NWRhIiwgInN0YXR1cyI6IHsic3RhdGUiOiAiVEFTS19TVEFURV9DT01QTEVURUQiLCAidGltZXN0YW1wIjogIjIwMjYtMTItMTNUMjE6MDk6NDMuNzQxMzIzWiJ9fX0sICJpZCI6ICI0YTZmZDNlYi1mYTU3LTQ2NTktYmIxMS0yNDJhZDMzOWQ1OGEiLCAianNvbnJwYyI6ICIyLjAifQ0KDQo="
+    ]
+  }
+}

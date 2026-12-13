@@ -23,5 +23,6 @@ RUN uv sync --locked --no-dev --extra gateway --no-install-project
 COPY src ./src
 RUN uv sync --locked --no-dev --extra gateway --no-editable
 
+COPY docker/addon_entry.py /opt/agw/addon_entry.py
 COPY docker/entrypoint-gateway.sh /usr/local/bin/entrypoint-gateway.sh
 ENTRYPOINT ["/usr/local/bin/entrypoint-gateway.sh"]

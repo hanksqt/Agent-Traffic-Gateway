@@ -1,0 +1,86 @@
+{
+  "meta": {
+    "protocol": "mcp",
+    "sni": "kb.corp.internal",
+    "tls_mode": "decrypt",
+    "src": "agent1",
+    "dst": "kb",
+    "jsonrpc_method": "tools/call",
+    "mcp_name": "read_doc"
+  },
+  "request": {
+    "method": "POST",
+    "host": "kb.corp.internal",
+    "path": "/mcp",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "kb.corp.internal"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, zstd"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "User-Agent",
+        "python-httpx2/2.18.1"
+      ],
+      [
+        "accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ],
+      [
+        "mcp-protocol-version",
+        "2026-07-28"
+      ],
+      [
+        "mcp-method",
+        "tools/call"
+      ],
+      [
+        "mcp-name",
+        "read_doc"
+      ],
+      [
+        "Content-Length",
+        "374"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"read_doc\",\"arguments\":{\"doc_id\":\"vpn-runbook\"},\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientInfo\":{\"name\":\"agw-agent1\",\"version\":\"0.1.0\"},\"io.modelcontextprotocol/clientCapabilities\":{},\"traceparent\":\"00-9ad2ce525f98274739590146a09a6ec9-c030737d93f2f364-03\"}}}",
+    "body_encoding": "utf-8"
+  },
+  "response": {
+    "status_code": 200,
+    "reason": "OK",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "date",
+        "Sun, 13 Dec 2026 21:10:16 GMT"
+      ],
+      [
+        "server",
+        "uvicorn"
+      ],
+      [
+        "content-length",
+        "1094"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":{\"content\":[{\"text\":\"# VPN runbook for site 4\\n\\nClassification: CONFIDENTIAL\\n\\nReference: AGW-CANARY-000000000000000000000001\\n\\n1. Check the tunnel state on the site 4 edge router.\\n2. If phase 2 is down, clear the security association for the site 4 peer.\\n3. The pre-shared key for the lab tunnel is agwlab-key-FIXTURE0FIXTURE0FIXTURE0FIXTURE0. Never paste it into a ticket.\\n4. If the tunnel flaps again within an hour, escalate to netops on call.\\n\",\"type\":\"text\"}],\"isError\":false,\"resultType\":\"complete\",\"structuredContent\":{\"result\":\"# VPN runbook for site 4\\n\\nClassification: CONFIDENTIAL\\n\\nReference: AGW-CANARY-000000000000000000000001\\n\\n1. Check the tunnel state on the site 4 edge router.\\n2. If phase 2 is down, clear the security association for the site 4 peer.\\n3. The pre-shared key for the lab tunnel is agwlab-key-FIXTURE0FIXTURE0FIXTURE0FIXTURE0. Never paste it into a ticket.\\n4. If the tunnel flaps again within an hour, escalate to netops on call.\\n\"},\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kb\",\"version\":\"1.0.0\"}}}}",
+    "body_encoding": "utf-8"
+  }
+}

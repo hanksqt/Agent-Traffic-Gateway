@@ -1,0 +1,86 @@
+{
+  "meta": {
+    "protocol": "mcp",
+    "sni": "weather.mcp.example",
+    "tls_mode": "decrypt",
+    "src": "agent2",
+    "dst": "weather",
+    "jsonrpc_method": "tools/call",
+    "mcp_name": "get_forecast"
+  },
+  "request": {
+    "method": "POST",
+    "host": "weather.mcp.example",
+    "path": "/mcp",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "weather.mcp.example"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, zstd"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "User-Agent",
+        "python-httpx2/2.18.1"
+      ],
+      [
+        "accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ],
+      [
+        "mcp-protocol-version",
+        "2026-07-28"
+      ],
+      [
+        "mcp-method",
+        "tools/call"
+      ],
+      [
+        "mcp-name",
+        "get_forecast"
+      ],
+      [
+        "Content-Length",
+        "298"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"get_forecast\",\"arguments\":{\"city\":\"Ottawa\"},\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientInfo\":{\"name\":\"agw-actor\",\"version\":\"0.1.0\"},\"io.modelcontextprotocol/clientCapabilities\":{}}}}",
+    "body_encoding": "utf-8"
+  },
+  "response": {
+    "status_code": 200,
+    "reason": "OK",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "date",
+        "Sun, 13 Dec 2026 21:09:39 GMT"
+      ],
+      [
+        "server",
+        "uvicorn"
+      ],
+      [
+        "content-length",
+        "359"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"text\":\"Ottawa: day 1: sunny, 14 C; day 2: clear, 0 C; day 3: rain, -6 C\",\"type\":\"text\"}],\"isError\":false,\"resultType\":\"complete\",\"structuredContent\":{\"result\":\"Ottawa: day 1: sunny, 14 C; day 2: clear, 0 C; day 3: rain, -6 C\"},\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"weather\",\"version\":\"1.0.0\"}}}}",
+    "body_encoding": "utf-8"
+  }
+}

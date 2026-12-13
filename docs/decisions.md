@@ -86,6 +86,15 @@ at the bottom of each section.
 | B38 | 5 | Toolbox: a server that fails to connect or list is reported in `unavailable` and skipped; a failed `tools/call` (including the SDK's per-call error on a 403) becomes an `is_error` tool result | Section 3.17: a block must show up as a failed tool call, not a crash |
 | B39 | 5 | Task 11 (Ollama nftables rule) not wired: there is no `ollama.enabled` setting yet and Ollama is not running (preflight INFO). `render(..., ollama=...)` already emits forward rule 6 | The brain itself is in place; the rule is a one-line switch once a config exists |
 | B40 | 5 | Phase 4 lab test 2 now checks only `agw-actor`'s calls | From Phase 5 agent1 (`agw-agent1/0.1.0`) calls the same servers |
+| B41 | 6 | Until Phase 8 the gateway's registry (zones, identities, services, passthrough list) comes from `lab/addressing.yaml` plus the lab values of Section 3.12, in `gateway/context.py`. Source identity is the policy id where one exists (`partner-agent` is `fieldops`, `mcp-kb` is `kb`) | Policy arrives in Phase 8; the Registry type stays and is then built from `policy.yaml` |
+| B42 | 6 | SSE responses get a pass-through stream callable (returns each chunk unchanged, counts bytes, keeps a copy while capture is on) instead of `stream = True` | Same streaming behavior, plus response sizes in events and exact chunks for capture fixtures. Phase 9 swaps in the inspector |
+| B43 | 6 | The addon's `running` hook touches `/run/agw/ready`; the entrypoint `exec`s mitmdump | The healthcheck then means the proxy is up, not just the shell |
+| B44 | 6 | Events are built with flat dotted ECS keys and written nested | ECS documents are nested; `events.get(e, "agw.src.identity")` reads them |
+| B45 | 6 | `agw-actor tls-probe --cacert X` also passes `--capath <empty dir>` | Found by check item 6: curl still read its default CA path (`/etc/ssl/certs`, which holds the lab root), so the "pinned" client accepted the minted certificate |
+| B46 | 6 | Every exchange is `event.action: http.request` with a small protocol guess (`mcp`, `a2a`, `https`) | Phase 7's `classify.py` and Phase 8's actions (`mcp.tools/call`, ...) replace it |
+| B47 | 6 | `agwctl fixtures export` keeps one capture per kind of exchange, replaces canaries by value (`run/canaries.json`) and by format with fixed same-length fakes, scrubs an SSE stream as a whole and re-cuts it at the original chunk boundaries, and writes nothing if any real value remains. One extra capture, agent1 reading the VPN runbook, gives a fixture with a (fake) canary | A canary can straddle two chunks (a unit test caught this); same lengths keep Content-Length right |
+| B48 | 6 | The Phase 3 lab check switches to bypass first | The mode file lives in `run/state/gateway` and survives `lab-down lab-up`; Phase 3 is a bypass-mode check |
+| B49 | 6 | Issuer checks normalize `CN = x` and `CN=x` | OpenSSL 3.5 in the images prints `issuer=O=AGW Lab, CN=AGW Forward Trust CA` |
 
 ## [verify] items
 

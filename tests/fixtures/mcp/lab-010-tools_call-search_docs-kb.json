@@ -1,0 +1,86 @@
+{
+  "meta": {
+    "protocol": "mcp",
+    "sni": "kb.corp.internal",
+    "tls_mode": "decrypt",
+    "src": "agent2",
+    "dst": "kb",
+    "jsonrpc_method": "tools/call",
+    "mcp_name": "search_docs"
+  },
+  "request": {
+    "method": "POST",
+    "host": "kb.corp.internal",
+    "path": "/mcp",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "kb.corp.internal"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, zstd"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "User-Agent",
+        "python-httpx2/2.18.1"
+      ],
+      [
+        "accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ],
+      [
+        "mcp-protocol-version",
+        "2026-07-28"
+      ],
+      [
+        "mcp-method",
+        "tools/call"
+      ],
+      [
+        "mcp-name",
+        "search_docs"
+      ],
+      [
+        "Content-Length",
+        "309"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"search_docs\",\"arguments\":{\"query\":\"network standards\"},\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientInfo\":{\"name\":\"agw-actor\",\"version\":\"0.1.0\"},\"io.modelcontextprotocol/clientCapabilities\":{}}}}",
+    "body_encoding": "utf-8"
+  },
+  "response": {
+    "status_code": 200,
+    "reason": "OK",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "date",
+        "Sun, 13 Dec 2026 21:09:37 GMT"
+      ],
+      [
+        "server",
+        "uvicorn"
+      ],
+      [
+        "content-length",
+        "427"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"text\":\"{\\n  \\\"doc_id\\\": \\\"network-standards\\\",\\n  \\\"title\\\": \\\"Network standards\\\",\\n  \\\"classification\\\": \\\"INTERNAL\\\"\\n}\",\"type\":\"text\"}],\"isError\":false,\"resultType\":\"complete\",\"structuredContent\":{\"result\":[{\"doc_id\":\"network-standards\",\"title\":\"Network standards\",\"classification\":\"INTERNAL\"}]},\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kb\",\"version\":\"1.0.0\"}}}}",
+    "body_encoding": "utf-8"
+  }
+}

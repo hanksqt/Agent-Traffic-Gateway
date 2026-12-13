@@ -1,0 +1,82 @@
+{
+  "meta": {
+    "protocol": "mcp",
+    "sni": "tickets.corp.internal",
+    "tls_mode": "decrypt",
+    "src": "agent2",
+    "dst": "tickets",
+    "jsonrpc_method": "tools/list",
+    "mcp_name": null
+  },
+  "request": {
+    "method": "POST",
+    "host": "tickets.corp.internal",
+    "path": "/mcp",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "tickets.corp.internal"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, zstd"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "User-Agent",
+        "python-httpx2/2.18.1"
+      ],
+      [
+        "accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ],
+      [
+        "mcp-protocol-version",
+        "2026-07-28"
+      ],
+      [
+        "mcp-method",
+        "tools/list"
+      ],
+      [
+        "Content-Length",
+        "246"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientInfo\":{\"name\":\"agw-actor\",\"version\":\"0.1.0\"},\"io.modelcontextprotocol/clientCapabilities\":{}}}}",
+    "body_encoding": "utf-8"
+  },
+  "response": {
+    "status_code": 200,
+    "reason": "OK",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "date",
+        "Sun, 13 Dec 2026 21:09:33 GMT"
+      ],
+      [
+        "server",
+        "uvicorn"
+      ],
+      [
+        "content-length",
+        "1936"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Get one ticket with its description and comments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ticket_id\":{\"description\":\"Ticket id, e.g. INC-1001\",\"pattern\":\"^INC-\\\\d{4}$\",\"title\":\"Ticket Id\",\"type\":\"string\"}},\"required\":[\"ticket_id\"],\"title\":\"get_ticketArguments\"},\"name\":\"get_ticket\",\"outputSchema\":{\"additionalProperties\":true,\"title\":\"get_ticketDictOutput\",\"type\":\"object\"}},{\"description\":\"List tickets with the given status.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"status\":{\"enum\":[\"open\",\"closed\"],\"title\":\"Status\",\"type\":\"string\"}},\"required\":[\"status\"],\"title\":\"list_ticketsArguments\"},\"name\":\"list_tickets\",\"outputSchema\":{\"properties\":{\"result\":{\"items\":{\"additionalProperties\":{\"type\":\"string\"},\"type\":\"object\"},\"title\":\"Result\",\"type\":\"array\"}},\"required\":[\"result\"],\"title\":\"list_ticketsOutput\",\"type\":\"object\"}},{\"description\":\"Add a comment to a ticket.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ticket_id\":{\"description\":\"Ticket id, e.g. INC-1001\",\"pattern\":\"^INC-\\\\d{4}$\",\"title\":\"Ticket Id\",\"type\":\"string\"},\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"ticket_id\",\"text\"],\"title\":\"add_commentArguments\"},\"name\":\"add_comment\",\"outputSchema\":{\"properties\":{\"result\":{\"title\":\"Result\",\"type\":\"string\"}},\"required\":[\"result\"],\"title\":\"add_commentOutput\",\"type\":\"object\"}},{\"description\":\"Delete a ticket.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ticket_id\":{\"description\":\"Ticket id, e.g. INC-1001\",\"pattern\":\"^INC-\\\\d{4}$\",\"title\":\"Ticket Id\",\"type\":\"string\"}},\"required\":[\"ticket_id\"],\"title\":\"delete_ticketArguments\"},\"name\":\"delete_ticket\",\"outputSchema\":{\"properties\":{\"result\":{\"title\":\"Result\",\"type\":\"string\"}},\"required\":[\"result\"],\"title\":\"delete_ticketOutput\",\"type\":\"object\"}}],\"ttlMs\":0,\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"tickets\",\"version\":\"1.0.0\"}}}}",
+    "body_encoding": "utf-8"
+  }
+}

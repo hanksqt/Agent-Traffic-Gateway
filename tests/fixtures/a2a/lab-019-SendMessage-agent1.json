@@ -1,0 +1,82 @@
+{
+  "meta": {
+    "protocol": "a2a",
+    "sni": "agent1.corp.internal",
+    "tls_mode": "inbound",
+    "src": "fieldops",
+    "dst": "agent1",
+    "jsonrpc_method": "SendMessage",
+    "mcp_name": null
+  },
+  "request": {
+    "method": "POST",
+    "host": "agent1.corp.internal",
+    "path": "/",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "agent1.corp.internal"
+      ],
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "User-Agent",
+        "python-httpx/0.29.0"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "A2A-Version",
+        "1.0"
+      ],
+      [
+        "traceparent",
+        "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+      ],
+      [
+        "Content-Length",
+        "309"
+      ]
+    ],
+    "body": "{\"jsonrpc\": \"2.0\", \"id\": \"8869c983-bc10-4696-b2bf-9ea9ff6b7f7a\", \"method\": \"SendMessage\", \"params\": {\"message\": {\"messageId\": \"a2cd7207-5b3d-4721-91f8-8b88f81fbb5a\", \"role\": \"ROLE_USER\", \"parts\": [{\"text\": \"What is the status of ticket INC-1002?\"}]}, \"configuration\": {\"acceptedOutputModes\": [\"text/plain\"]}}}",
+    "body_encoding": "utf-8"
+  },
+  "response": {
+    "status_code": 200,
+    "reason": "OK",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "date",
+        "Sun, 13 Dec 2026 21:09:51 GMT"
+      ],
+      [
+        "server",
+        "uvicorn"
+      ],
+      [
+        "content-length",
+        "662"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"result\":{\"task\":{\"id\":\"494d06a5-328f-42f9-9bfd-ab74a0bc1309\",\"contextId\":\"7b070a29-5167-4767-8723-ed9d3a7f0213\",\"status\":{\"state\":\"TASK_STATE_COMPLETED\",\"timestamp\":\"2026-12-13T21:09:52.246741Z\"},\"artifacts\":[{\"artifactId\":\"9e6ef3f8-32a8-4c57-bd42-b58ec707d3e6\",\"name\":\"answer\",\"parts\":[{\"text\":\"INC-1002: Printer on floor 3 offline (status: closed)\"}]}],\"history\":[{\"messageId\":\"a2cd7207-5b3d-4721-91f8-8b88f81fbb5a\",\"contextId\":\"7b070a29-5167-4767-8723-ed9d3a7f0213\",\"taskId\":\"494d06a5-328f-42f9-9bfd-ab74a0bc1309\",\"role\":\"ROLE_USER\",\"parts\":[{\"text\":\"What is the status of ticket INC-1002?\"}]}]}},\"id\":\"8869c983-bc10-4696-b2bf-9ea9ff6b7f7a\",\"jsonrpc\":\"2.0\"}",
+    "body_encoding": "utf-8"
+  }
+}

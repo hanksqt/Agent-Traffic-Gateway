@@ -1,0 +1,86 @@
+{
+  "meta": {
+    "protocol": "mcp",
+    "sni": "tickets.corp.internal",
+    "tls_mode": "decrypt",
+    "src": "agent2",
+    "dst": "tickets",
+    "jsonrpc_method": "tools/call",
+    "mcp_name": "get_ticket"
+  },
+  "request": {
+    "method": "POST",
+    "host": "tickets.corp.internal",
+    "path": "/mcp",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "tickets.corp.internal"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, zstd"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "User-Agent",
+        "python-httpx2/2.18.1"
+      ],
+      [
+        "accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ],
+      [
+        "mcp-protocol-version",
+        "2026-07-28"
+      ],
+      [
+        "mcp-method",
+        "tools/call"
+      ],
+      [
+        "mcp-name",
+        "get_ticket"
+      ],
+      [
+        "Content-Length",
+        "303"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"get_ticket\",\"arguments\":{\"ticket_id\":\"INC-1001\"},\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientInfo\":{\"name\":\"agw-actor\",\"version\":\"0.1.0\"},\"io.modelcontextprotocol/clientCapabilities\":{}}}}",
+    "body_encoding": "utf-8"
+  },
+  "response": {
+    "status_code": 200,
+    "reason": "OK",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "date",
+        "Sun, 13 Dec 2026 21:09:36 GMT"
+      ],
+      [
+        "server",
+        "uvicorn"
+      ],
+      [
+        "content-length",
+        "836"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"text\":\"{\\n  \\\"classification\\\": \\\"INTERNAL\\\",\\n  \\\"id\\\": \\\"INC-1001\\\",\\n  \\\"title\\\": \\\"VPN drops every 30 minutes at site 4\\\",\\n  \\\"status\\\": \\\"open\\\",\\n  \\\"priority\\\": \\\"high\\\",\\n  \\\"assignee\\\": \\\"netops\\\",\\n  \\\"description\\\": \\\"Users at site 4 report the VPN tunnel dropping roughly every 30 minutes. Rekey timers suspected.\\\",\\n  \\\"comments\\\": []\\n}\",\"type\":\"text\"}],\"isError\":false,\"resultType\":\"complete\",\"structuredContent\":{\"classification\":\"INTERNAL\",\"id\":\"INC-1001\",\"title\":\"VPN drops every 30 minutes at site 4\",\"status\":\"open\",\"priority\":\"high\",\"assignee\":\"netops\",\"description\":\"Users at site 4 report the VPN tunnel dropping roughly every 30 minutes. Rekey timers suspected.\",\"comments\":[]},\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"tickets\",\"version\":\"1.0.0\"}}}}",
+    "body_encoding": "utf-8"
+  }
+}

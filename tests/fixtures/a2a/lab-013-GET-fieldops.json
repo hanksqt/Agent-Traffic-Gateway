@@ -1,0 +1,74 @@
+{
+  "meta": {
+    "protocol": "a2a",
+    "sni": "fieldops.partner.example",
+    "tls_mode": "decrypt",
+    "src": "agent2",
+    "dst": "fieldops",
+    "jsonrpc_method": null,
+    "mcp_name": null
+  },
+  "request": {
+    "method": "GET",
+    "host": "fieldops.partner.example",
+    "path": "/.well-known/agent-card.json",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "fieldops.partner.example"
+      ],
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "User-Agent",
+        "python-httpx/0.29.0"
+      ]
+    ],
+    "body": "",
+    "body_encoding": "utf-8"
+  },
+  "response": {
+    "status_code": 200,
+    "reason": "OK",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "date",
+        "Sun, 13 Dec 2026 21:09:41 GMT"
+      ],
+      [
+        "server",
+        "uvicorn"
+      ],
+      [
+        "etag",
+        "W/\"37aa8f55e4f05c88b4474056131edf30579cbc90bbb7f43cdc2ddda6aa326959\""
+      ],
+      [
+        "cache-control",
+        "max-age=60"
+      ],
+      [
+        "content-length",
+        "643"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"name\":\"FieldOps Partner Agent\",\"description\":\"Field operations partner. Reports the status of corporate sites.\",\"supportedInterfaces\":[{\"url\":\"https://fieldops.partner.example/\",\"protocolBinding\":\"JSONRPC\",\"protocolVersion\":\"1.0\"}],\"provider\":{\"url\":\"https://fieldops.partner.example/\",\"organization\":\"FieldOps Partner (lab)\"},\"version\":\"1.0.0\",\"capabilities\":{\"streaming\":true},\"defaultInputModes\":[\"text/plain\"],\"defaultOutputModes\":[\"text/plain\"],\"skills\":[{\"id\":\"site-status\",\"name\":\"Site status\",\"description\":\"Reports the link and equipment status of a site.\",\"tags\":[\"status\",\"network\"],\"examples\":[\"What is the status of site 4?\"]}]}",
+    "body_encoding": "utf-8"
+  }
+}

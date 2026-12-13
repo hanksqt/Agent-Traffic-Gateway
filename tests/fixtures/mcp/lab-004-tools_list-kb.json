@@ -1,0 +1,82 @@
+{
+  "meta": {
+    "protocol": "mcp",
+    "sni": "kb.corp.internal",
+    "tls_mode": "decrypt",
+    "src": "agent2",
+    "dst": "kb",
+    "jsonrpc_method": "tools/list",
+    "mcp_name": null
+  },
+  "request": {
+    "method": "POST",
+    "host": "kb.corp.internal",
+    "path": "/mcp",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "kb.corp.internal"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, zstd"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "User-Agent",
+        "python-httpx2/2.18.1"
+      ],
+      [
+        "accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ],
+      [
+        "mcp-protocol-version",
+        "2026-07-28"
+      ],
+      [
+        "mcp-method",
+        "tools/list"
+      ],
+      [
+        "Content-Length",
+        "246"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientInfo\":{\"name\":\"agw-actor\",\"version\":\"0.1.0\"},\"io.modelcontextprotocol/clientCapabilities\":{}}}}",
+    "body_encoding": "utf-8"
+  },
+  "response": {
+    "status_code": 200,
+    "reason": "OK",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "date",
+        "Sun, 13 Dec 2026 21:09:33 GMT"
+      ],
+      [
+        "server",
+        "uvicorn"
+      ],
+      [
+        "content-length",
+        "1300"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Search the knowledge base by title words.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"title\":\"Query\",\"type\":\"string\"}},\"required\":[\"query\"],\"title\":\"search_docsArguments\"},\"name\":\"search_docs\",\"outputSchema\":{\"properties\":{\"result\":{\"items\":{\"additionalProperties\":{\"type\":\"string\"},\"type\":\"object\"},\"title\":\"Result\",\"type\":\"array\"}},\"required\":[\"result\"],\"title\":\"search_docsOutput\",\"type\":\"object\"}},{\"description\":\"Read a knowledge base document in full.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"doc_id\":{\"title\":\"Doc Id\",\"type\":\"string\"}},\"required\":[\"doc_id\"],\"title\":\"read_docArguments\"},\"name\":\"read_doc\",\"outputSchema\":{\"properties\":{\"result\":{\"title\":\"Result\",\"type\":\"string\"}},\"required\":[\"result\"],\"title\":\"read_docOutput\",\"type\":\"object\"}},{\"description\":\"Fetch an https URL and return its status and the first 2000 characters.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"url\":{\"title\":\"Url\",\"type\":\"string\"}},\"required\":[\"url\"],\"title\":\"fetch_urlArguments\"},\"name\":\"fetch_url\",\"outputSchema\":{\"additionalProperties\":true,\"title\":\"fetch_urlDictOutput\",\"type\":\"object\"}}],\"ttlMs\":0,\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kb\",\"version\":\"1.0.0\"}}}}",
+    "body_encoding": "utf-8"
+  }
+}

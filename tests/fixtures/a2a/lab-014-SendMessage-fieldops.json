@@ -1,0 +1,78 @@
+{
+  "meta": {
+    "protocol": "a2a",
+    "sni": "fieldops.partner.example",
+    "tls_mode": "decrypt",
+    "src": "agent2",
+    "dst": "fieldops",
+    "jsonrpc_method": "SendMessage",
+    "mcp_name": null
+  },
+  "request": {
+    "method": "POST",
+    "host": "fieldops.partner.example",
+    "path": "/",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "fieldops.partner.example"
+      ],
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "User-Agent",
+        "python-httpx/0.29.0"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "A2A-Version",
+        "1.0"
+      ],
+      [
+        "Content-Length",
+        "288"
+      ]
+    ],
+    "body": "{\"jsonrpc\": \"2.0\", \"id\": \"f3a1515b-e80b-4ce0-8676-1e708b61e679\", \"method\": \"SendMessage\", \"params\": {\"message\": {\"messageId\": \"e5d68c8f-1708-4c78-85c2-4d2ef7d49b6b\", \"role\": \"ROLE_USER\", \"parts\": [{\"text\": \"status of site 4?\"}]}, \"configuration\": {\"acceptedOutputModes\": [\"text/plain\"]}}}",
+    "body_encoding": "utf-8"
+  },
+  "response": {
+    "status_code": 200,
+    "reason": "OK",
+    "http_version": "HTTP/1.1",
+    "headers": [
+      [
+        "date",
+        "Sun, 13 Dec 2026 21:09:42 GMT"
+      ],
+      [
+        "server",
+        "uvicorn"
+      ],
+      [
+        "content-length",
+        "633"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"result\":{\"task\":{\"id\":\"80a4da77-31f0-4074-8d40-489a5591d573\",\"contextId\":\"7f0596dd-e702-4895-8b74-986f62b6f547\",\"status\":{\"state\":\"TASK_STATE_COMPLETED\",\"timestamp\":\"2026-12-13T21:09:43.072355Z\"},\"artifacts\":[{\"artifactId\":\"bc8d92d7-e68c-43a5-a2e4-fd4f2e8b5db1\",\"name\":\"site-status\",\"parts\":[{\"text\":\"Site 4: backup link active, primary down\"}]}],\"history\":[{\"messageId\":\"e5d68c8f-1708-4c78-85c2-4d2ef7d49b6b\",\"contextId\":\"7f0596dd-e702-4895-8b74-986f62b6f547\",\"taskId\":\"80a4da77-31f0-4074-8d40-489a5591d573\",\"role\":\"ROLE_USER\",\"parts\":[{\"text\":\"status of site 4?\"}]}]}},\"id\":\"f3a1515b-e80b-4ce0-8676-1e708b61e679\",\"jsonrpc\":\"2.0\"}",
+    "body_encoding": "utf-8"
+  }
+}

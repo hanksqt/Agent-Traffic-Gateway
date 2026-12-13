@@ -43,6 +43,9 @@ def lab_healthy() -> None:
         return h if set(h) == want and all(s == "healthy" for s in h.values()) else None
 
     wait_for(all_healthy, "nine healthy containers", timeout=90)
+    # The Phase 3 check is a bypass-mode check; later phases leave the lab in other modes.
+    r = dexec(GW, "agwctl", "mode", "bypass")
+    assert r.returncode == 0, r.stderr
 
 
 def test_1_nine_containers_healthy() -> None:

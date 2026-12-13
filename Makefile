@@ -4,7 +4,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 .PHONY: help preflight sync lint test pki images lab-up lab-down lab-status ci \
-	check-p0 check-p1 check-p2 check-p3 check-p4 check-p5
+	mode events check-p0 check-p1 check-p2 check-p3 check-p4 check-p5 check-p6
 
 help:
 	@grep -E '^[a-z0-9-]+:' Makefile | cut -d: -f1 | sort | tr '\n' ' '; echo
@@ -50,6 +50,14 @@ lab-status:
 	containerlab inspect -t $(TOPO)
 	docker exec clab-agw-agw agwctl status
 
+mode:
+	@test -n "$(M)" || { echo "usage: make mode M=bypass|monitor|enforce"; exit 1; }
+	docker exec clab-agw-agw agwctl mode $(M)
+
+# Follows the event log; -it only when there is a terminal, so Ctrl-C reaches tail.
+events:
+	docker exec $$([ -t 0 ] && echo -it) clab-agw-agw agwctl events tail
+
 # The corpus step joins in Phase 8, when agw-corpus exists.
 ci: lint
 	uv run pytest -m "unit or addon or e2e_local"
@@ -83,3 +91,7 @@ check-p5:
 	uv run pytest tests/unit/test_toolnames.py tests/unit/test_agent_brains.py
 	uv run pytest -m lab tests/lab/test_p5_agent.py -s -rs
 	@echo "check-p5: PASS"
+
+check-p6:
+	uv run pytest -m lab tests/lab/test_p6_intercept.py -s -rs
+	@echo "check-p6: PASS"

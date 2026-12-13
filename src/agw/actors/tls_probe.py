@@ -3,6 +3,7 @@
 import json
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -25,9 +26,12 @@ def probe(
         argv += ["--resolve", f"{parts.hostname}:{parts.port or 443}:{connect_ip}"]
     if host_header:
         argv += ["-H", f"Host: {host_header}"]
-    if cacert:
-        argv += ["--cacert", str(cacert)]
-    proc = subprocess.run([*argv, url], capture_output=True, text=True, check=False)  # noqa: S603
+    with tempfile.TemporaryDirectory() as empty:
+        if cacert:
+            # Trust this file only: curl otherwise still reads its default CA path, which holds
+            # the lab root, so a pinned client would accept the gateway's minted certificate.
+            argv += ["--cacert", str(cacert), "--capath", empty]
+        proc = subprocess.run([*argv, url], capture_output=True, text=True, check=False)  # noqa: S603
     try:
         info = json.loads(proc.stdout)
     except ValueError:
