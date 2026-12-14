@@ -80,9 +80,12 @@ overlaps() { # cidr cidr
   (($(($(ip2int "$n1") & mask)) == $(($(ip2int "$n2") & mask))))
 }
 lab_ranges=(172.20.99.0/24 10.10.0.0/16 10.20.0.0/16 203.0.113.0/24)
+# The lab's own mgmt network (agw-mgmt) exists while the lab is up: it is not a clash.
+lab_net=$(docker network ls -q --filter name='^agw-mgmt$' 2>/dev/null)
+lab_bridge=${lab_net:+br-${lab_net:0:12}}
 mapfile -t host_nets < <(
-  ip -4 route | awk '$1 != "default" {print $1}'
-  docker network ls -q 2>/dev/null | xargs -r docker network inspect \
+  ip -4 route | awk -v br="${lab_bridge:-none}" '$1 != "default" && $3 != br {print $1}'
+  docker network ls -q 2>/dev/null | grep -vx "${lab_net:-none}" | xargs -r docker network inspect \
     --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}' 2>/dev/null | tr ' ' '\n'
 )
 clash=()
