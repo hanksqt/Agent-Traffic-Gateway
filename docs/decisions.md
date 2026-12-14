@@ -153,6 +153,17 @@ at the bottom of each section.
 | B105 | 11 | Bench: `tools/call get_ticket {"ticket_id": "INC-1001"}` (the B01 lookup, clean in every mode); nearest-rank percentiles; `--conn new` opens a new client per call that shares one TLS context, so the handshake is measured but not certificate loading; a failed or blocked call aborts the run; `--quick` is n 50, warmup 5, one repeat | Comparable numbers across modes; a blocked call would make enforce look fast |
 | B106 | 11 | The bench CSV has one row per mode and connection type with the median of each statistic over the repeats, plus the CPU model, CPU count and RAM as WSL reports them (`/proc`); the raw repeats go to a JSON file beside it | Six rows as the check wants, with the machine recorded next to the numbers |
 | B107 | 11 | `agw-report build` uses the newest scripted run that covers all three modes (else the newest scripted run) and scores it again; the incident shown is the trace-correlated one with the most steps | The report reflects one consistent run; a trace incident shows the whole chain |
+| B108 | 12 | The local stack's `ci` profile is a base profile (`AGW_PROFILE`, `PolicyStore(base=...)`) applied before any case overlay, so cases with an overlay (A11, A12) keep working in CI | Overlays replace each other; the base must survive them |
+| B109 | 12 | Explicit mode: the proxy username is the lab node name (`agent1`, `mcp-kb`, `partner-agent`); the source zone is the named node's lab zone; `source.ip` stays the real 127.0.0.1; with an address map, `destination.ip` is the lab address of the SNI, so zone rules and events match the lab | Same rules and scorer in CI and in the lab, without lying about the socket |
+| B110 | 12 | TLS hooks have no flow, so `http_connect` records the proxy user per client connection and `tls_clienthello` and the TLS failure path read it; it is dropped on disconnect | Identity for TLS events in explicit mode |
+| B111 | 12 | The local backend runs case actions as subprocesses with the node's proxy user; an argument under `/etc/agw/tls/` becomes that node's directory in the stack's temp PKI; actors write sinks under `AGW_SINK_DIR` | Case files stay identical for both backends |
+| B112 | 12 | AGW-TLS-001 also fires when a decrypted client connection closes within 5 s of the handshake without sending a request. curl 8.18 verifies the chain after the TLS 1.3 handshake and sends no alert, so `tls_failed_client` never fires for it (A18 failed on the host's curl until this). Cost: a TLS probe that connects and hangs up looks like a rejection | Measured: 26/26 locally, 0 benign alerts in the lab; the probe case is listed in the threat model |
+| B113 | 12 | The local backend accepts `--mode enforce` and `monitor` only (bypass needs nftables) and the scripted brain only | Bypass proof and model runs are lab-only (PROJECT_SPEC.md 6.4) |
+| B114 | 12 | `agw-corpus score` takes the events and sinks directories from the run's `run.json` unless given, so a local run scores against its own temp directories | One `score` command for both backends |
+| B115 | 12 | The Phase 5 trace test (also run through the gateway by check-p6) accepts the trace id the gateway stamped on the inbound task as well as the partner's. Since Phase 9's `replace` stamping, the partner's id never reaches agent1 through the gateway; check-p6 had not been rerun after Phase 9 | The test checks that agent1 carries the id it received, which is the point |
+| B116 | 12 | `make check-p12` never calls sudo: it refuses to run while Docker answers, so the owner stops Docker first (`sudo systemctl stop docker.socket docker`) and starts it after | No sudo from scripts or agents |
+| B117 | 12 | `policy/profiles/passthrough-temp.yaml` sets `tls.on_client_reject: passthrough_temp` for demo D6 | The demo needs a runnable switch |
+| B118 | 12 | The latency table in docs/results.md was measured again after Phase 12 (n 200, three repeats). Bypass, which never touches the gateway, came out about twice the Phase 11 run (p50 3.0 against 1.5 ms), so the host was busier; the added cost of inspection stayed about 4 ms at p50 on a reused connection | Numbers are reported as measured, with the machine |
 
 ## [verify] items
 
@@ -165,6 +176,7 @@ at the bottom of each section.
 | `[tool.uv] required-version` setting name | 1 | Correct: `uv sync` gives no unknown-key warning |
 | Build backend choice | 1 | uv_build, `uv build` succeeds (see B4) |
 | `openssl s_server -cert_chain` sends the Services CA | 3 | Yes: `openssl s_client -showcerts` from agent1 shows depth 0 kb leaf and depth 1 AGW Services CA, verify return 0 |
+| `httpx2` honors `HTTPS_PROXY` for the MCP and Anthropic clients | 12 | Yes: httpx2 2.18.1 mounts the proxy from the environment (`trust_env`), the MCP SDK's streamable HTTP client and `anthropic._base_client` both use httpx2, and in the local stack agent1's MCP calls reach the gateway as proxy user `agent1`. No explicit `http_client` needed |
 
 ## MCP response content types (Phase 4 check item 7)
 

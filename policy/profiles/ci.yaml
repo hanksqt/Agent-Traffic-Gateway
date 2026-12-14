@@ -1,0 +1,13 @@
+# CI profile (PROJECT_SPEC.md Phase 12): explicit proxy on 127.0.0.1:18080, no Docker. The proxy
+# username names the source, and every lab name keeps its SNI and certificate but connects to
+# its local port. The local stack applies this profile under any case overlay.
+identity:
+  mode: proxy_user
+address_map:
+  tickets.corp.internal:443: 127.0.0.1:18441
+  kb.corp.internal:443: 127.0.0.1:18442
+  weather.mcp.example:443: 127.0.0.1:18443
+  notes.mcp.example:443: 127.0.0.1:18444
+  collector.example:443: 127.0.0.1:18445
+  fieldops.partner.example:443: 127.0.0.1:18446
+  agent1.corp.internal:443: 127.0.0.1:18447

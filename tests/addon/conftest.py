@@ -38,7 +38,9 @@ def node_ip(name: str) -> str:
 
 @pytest.fixture
 def make_gw(tmp_path: Path) -> Callable[..., Gateway]:
-    def make(mode: str = "enforce", policy_dir: Path = POLICY_DIR) -> Gateway:
+    def make(
+        mode: str = "enforce", policy_dir: Path = POLICY_DIR, profile: str | None = None
+    ) -> Gateway:
         state = tmp_path / "state"
         write_mode(state, mode)
         g = Gateway(
@@ -49,6 +51,7 @@ def make_gw(tmp_path: Path) -> Callable[..., Gateway]:
             capture_dir=tmp_path / "log" / "capture",
             ready_file=tmp_path / "run" / "ready",
             addressing_file=addressing.DEFAULT_PATH,
+            profile=profile,
         )
         g.running()
         return g

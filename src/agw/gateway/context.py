@@ -74,6 +74,7 @@ class Registry:
     nodes_by_ip: Mapping[IPv4Address, str]
     services: Mapping[str, Service]  # host -> service
     host_ips: Mapping[str, frozenset[IPv4Address]]
+    named_ips: Mapping[str, IPv4Address]  # identity or lab node name -> its lab address
     passthrough: Mapping[str, frozenset[str]]
     local_hosts: frozenset[str]
     egress: tuple[Egress, ...]
@@ -98,11 +99,20 @@ class Registry:
         return Peer(str(addr) if addr is not None else UNKNOWN, zone, UNREGISTERED)
 
     def source_user(self, user: str, ip: str | None) -> Peer:
-        """Explicit mode: the proxy username names the source."""
-        if user in self.by_user:
-            identity, kind = self.by_user[user]
-            return Peer(identity, self.zone(ip), kind)
-        return Peer(user, self.zone(ip), UNREGISTERED)
+        """Explicit mode: the proxy username names the source. On the local stack every
+        process connects from 127.0.0.1, so the zone comes from the named node's lab address."""
+        identity, kind = self.by_user.get(user, (user, UNREGISTERED))
+        zone = self.zone(ip)
+        addr = _ip(ip)
+        if addr is None or addr.is_loopback:
+            lab = self.named_ips.get(identity) or self.named_ips.get(user)
+            zone = self.zone(str(lab)) if lab is not None else zone
+        return Peer(identity, zone, kind)
+
+    def lab_ip(self, host: str | None) -> str | None:
+        """The lab address registered for a name, when there is one."""
+        ips = self.host_ips.get(host_of(host) or "")
+        return str(min(ips)) if ips else None
 
     def service(self, host: str | None, ip: str | None = None) -> Service:
         h = host_of(host)
@@ -181,6 +191,11 @@ def build(policy: Policy, lab: Lab | None = None) -> Registry:
             if n.dns:
                 host_ips.setdefault(n.dns, set()).add(n.address.ip)
     zones = zone_table({z.name: z.cidrs for z in policy.zones.values()})
+    named: dict[str, IPv4Address] = {}
+    for ip, (identity, _) in by_ip.items():
+        named.setdefault(identity, ip)
+    for ip, name in nodes.items():
+        named.setdefault(name, ip)
     return Registry(
         zones=zones,
         by_ip=by_ip,
@@ -188,6 +203,7 @@ def build(policy: Policy, lab: Lab | None = None) -> Registry:
         nodes_by_ip=nodes,
         services=services,
         host_ips={h: frozenset(v) for h, v in host_ips.items()},
+        named_ips=named,
         passthrough=dict(policy.passthrough),
         local_hosts=frozenset(la.host for la in policy.local_agents.values()),
         egress=policy.egress,

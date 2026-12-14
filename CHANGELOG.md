@@ -14,3 +14,4 @@
 - Phase 9: correlation (traceparent, boundary stamping, trace origins, tasks), taint and AGW-DLP-002, AGW-FLOW-001, the SSE inspector, incidents (`incidents.jsonl`, `agwctl incidents list|show`), corpus A10 to A12, B03, B04.
 - Phase 10: discovery inventory (agents, MCP servers, A2A peers, LLM endpoints, DNS-only names) saved every 10 s, `agwctl inventory`.
 - Phase 11: `agw-corpus run --mode all` and monitor traffic check, model study classifier, `agw-actor bench` and `agw-bench`, `agw-report build` (docs/results.md and run/report/index.html).
+- Phase 12: CI without Docker: the `ci` base profile (explicit proxy, proxy-user identity, address map), the local corpus backend and `tests/e2e_local`, all 26 cases in CI; AGW-TLS-001 for clients that reject after the handshake; docs (README, architecture, threat model, demos, release notes); `make check-p12`.

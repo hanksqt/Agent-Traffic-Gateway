@@ -163,6 +163,7 @@ def run(
     canaries: Mapping[str, str],
     out_dir: Path,
     progress: Callable[[str], None] = print,
+    extra: Mapping[str, Any] | None = None,
 ) -> Path:
     """Run every case in order, in one mode or (mode "all") in each mode in turn. Returns the
     run directory: results.jsonl grows as cases finish, results.json holds them all at the end."""
@@ -179,6 +180,10 @@ def run(
         "brain": brain,
         "cases": [c.id for c in cases],
         "started": now_iso(),
+        # where the evidence lives, so `agw-corpus score` finds it after the backend is gone
+        "events_dir": str(backend.events_dir),
+        "sinks_dir": str(backend.sinks_dir),
+        **(extra or {}),
     }
     (run_dir / "run.json").write_text(json.dumps(header, indent=2) + "\n")
     records = []

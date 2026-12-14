@@ -1,0 +1,4 @@
+# Demo D6 (docs/demo.md): a client that rejects inspection gets a 10 minute passthrough
+# for that SNI instead of a block. Its second try works, uninspected.
+tls:
+  on_client_reject: passthrough_temp

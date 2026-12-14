@@ -5,7 +5,7 @@ SHELL := /bin/bash
 
 .PHONY: help preflight sync lint test pki images lab-up lab-down lab-status ci \
 	mode events corpus check-p0 check-p1 check-p2 check-p3 check-p4 check-p5 check-p6 check-p7 \
-	check-p8 check-p9 check-p10 check-p11
+	check-p8 check-p9 check-p10 check-p11 check-p12
 
 help:
 	@grep -E '^[a-z0-9-]+:' Makefile | cut -d: -f1 | sort | tr '\n' ' '; echo
@@ -63,11 +63,14 @@ corpus:
 	uv run agw-corpus run --backend lab --mode enforce --brain scripted
 	uv run agw-corpus score
 
-# The corpus runs against the lab here; CI validates the case files (the local backend runs
-# them in Phase 12).
+# `make corpus` runs against the lab; CI runs the same cases on the local backend.
+# The CI steps (PROJECT_SPEC.md 6.3), in order. Nothing here needs Docker or an API key.
 ci: lint
-	uv run pytest -m "unit or addon or e2e_local"
+	uv run pytest -m "unit or addon" --cov=agw --cov-report=term-missing
+	uv run pytest -m e2e_local
 	uv run agw-corpus validate
+	uv run agw-corpus run --backend local --mode enforce --brain scripted
+	uv run agw-corpus score --require-all
 
 check-p0: preflight
 
@@ -144,3 +147,17 @@ check-p11:
 	  test "$$rows" -eq 6 || { echo "bench CSV has $$rows rows, want 6"; exit 1; }
 	@test -s run/report/index.html || { echo "run/report/index.html missing"; exit 1; }
 	@echo "check-p11: PASS"
+
+# Stop Docker first (sudo systemctl stop docker.socket docker) to prove CI needs none, and start
+# both again afterwards. This target never runs sudo itself.
+check-p12:
+	@if docker info >/dev/null 2>&1; then \
+	  echo "Docker is reachable: stop it first (sudo systemctl stop docker.socket docker)"; exit 1; fi
+	$(MAKE) --no-print-directory ci
+	@bad=$$(git ls-files | grep -E '(^|/)CLAUDE\.md$$|^\.claude/|^\.secrets/|(^|/)\.env$$|^pki/out/|^run/|\.key$$|\.pem$$' || true); \
+	  test -z "$$bad" || { echo "forbidden paths tracked: $$bad"; exit 1; }
+	@echo "no forbidden paths tracked"
+	@c=$$(gh run list --branch main --limit 1 --json conclusion --jq '.[0].conclusion'); \
+	  test "$$c" = success || { echo "latest workflow run on main: $${c:-none}, want success"; exit 1; }
+	@echo "latest workflow run on main: success"
+	@echo "check-p12: PASS"

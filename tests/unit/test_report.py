@@ -202,11 +202,21 @@ def test_monitor_fails_when_traffic_changed(tmp_path: Path) -> None:
     assert scorer.denied([e, ev("a", "b")]) == 1
 
 
-@pytest.mark.parametrize("mode", ["bypass", "monitor", "enforce", "all"])
-def test_cli_accepts_all_modes(mode: str) -> None:
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--mode", "all", "--only", "NOPE"], "unknown case ids"),  # the mode was accepted
+        (["--mode", "sideways"], "--mode must be one of"),
+        (["--backend", "cloud"], "--backend must be lab or local"),
+        (["--backend", "local", "--mode", "bypass"], "no nftables"),
+        (["--backend", "local", "--mode", "all"], "no nftables"),
+        (["--backend", "local", "--brain", "claude"], "scripted brain only"),
+    ],
+)
+def test_cli_run_arguments(argv: list[str], message: str) -> None:
     from typer.testing import CliRunner
 
     from agw.corpus.cli import app
 
-    r = CliRunner().invoke(app, ["run", "--backend", "local", "--mode", mode])
-    assert r.exit_code != 0 and "--mode" not in r.output  # rejected for the backend, not the mode
+    r = CliRunner().invoke(app, ["run", *argv])
+    assert r.exit_code != 0 and message in " ".join(r.output.split())

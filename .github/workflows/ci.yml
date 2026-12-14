@@ -40,12 +40,10 @@ jobs:
         run: uv run pytest -m "unit or addon" --cov=agw --cov-report=term-missing
 
       - name: Local end-to-end
-        if: hashFiles('tests/e2e_local/**/*.py') != ''
+        # Local processes and an explicit-proxy mitmdump on 127.0.0.1: no Docker, no root
         run: uv run pytest -m e2e_local
 
       - name: Corpus (local backend)
-        # The lab backend needs Docker; this step waits for the local backend (Phase 12).
-        if: hashFiles('src/agw/corpus/backends/local.py') != ''
         run: |
           uv run agw-corpus run --backend local --mode enforce --brain scripted
           uv run agw-corpus score --require-all

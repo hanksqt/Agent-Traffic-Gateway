@@ -14,6 +14,7 @@ import contextlib
 import functools
 import json
 import logging
+import os
 import re
 import time
 import uuid
@@ -57,6 +58,8 @@ EVENTS_FILE = LOG_DIR / "events.jsonl"
 INCIDENTS = "incidents.jsonl"  # beside the events file
 DNS_LOG = "dnsmasq.log"  # dnsmasq's query log, in the same directory
 SAVE_EVERY = 10.0  # seconds between inventory saves
+QUIET_REJECT = 5.0  # a close this soon after the handshake, with no request, is a rejection
+REJECT_AFTER_HANDSHAKE = "the client closed after the handshake without a request"
 AGENT_KINDS = ("agent", "unregistered")
 CAPTURE_DIR = LOG_DIR / "capture"
 TRACEPARENT = re.compile(r"^[0-9a-f]{2}-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
@@ -194,9 +197,10 @@ class Gateway:
         ready_file: Path | None = READY_FILE,
         addressing_file: Path = CONTAINER_ADDRESSING,
         rules: tuple[Rule, ...] = REQUEST_RULES,
+        profile: str | None = None,
     ) -> None:
         self.store = PolicyStore(
-            policy_dir, state_dir / statelib.OVERLAY, state_dir / statelib.RELOAD
+            policy_dir, state_dir / statelib.OVERLAY, state_dir / statelib.RELOAD, base=profile
         )
         self.writer = EventWriter(events_file)
         self.state = GatewayState(state_dir)
@@ -207,6 +211,9 @@ class Gateway:
         self._lab: addressing.Lab | None = None
         self._built: tuple[Bundle, Registry] | None = None
         self._denied: set[str] = set()  # client connections to kill at server_connect
+        self._proxy_users: dict[str, str] = {}  # explicit mode: client id -> proxy username
+        # decrypted client connections with no request yet: client id -> (handshake, server)
+        self._quiet: dict[str, tuple[float, Any]] = {}
         # Correlation lives in memory and starts over on `agwctl state reset`
         self.incident_writer = EventWriter(incidents_file or events_file.with_name(INCIDENTS))
         self.origins = trace.Origins()
@@ -220,6 +227,22 @@ class Gateway:
             dns_log or events_file.with_name(DNS_LOG), self.inventory.dns_position
         )
         self._saver: asyncio.Task[None] | None = None
+
+    @classmethod
+    def from_env(cls) -> Gateway:
+        """The lab defaults, or the local stack's paths and base profile from AGW_* variables
+        (PROJECT_SPEC.md Phase 12: the same addon, run as an explicit proxy without Docker)."""
+        log_dir = Path(os.environ.get("AGW_LOG_DIR") or LOG_DIR)
+        ready = os.environ.get("AGW_READY_FILE")
+        return cls(
+            policy_dir=Path(os.environ.get("AGW_POLICY_DIR") or CONTAINER_POLICY_DIR),
+            events_file=log_dir / EVENTS_FILE.name,
+            state_dir=Path(os.environ.get("AGW_STATE_DIR") or STATE_DIR),
+            capture_dir=log_dir / CAPTURE_DIR.name,
+            ready_file=Path(ready) if ready else READY_FILE,
+            addressing_file=Path(os.environ.get("AGW_ADDRESSING") or CONTAINER_ADDRESSING),
+            profile=os.environ.get("AGW_PROFILE") or None,
+        )
 
     def env(self) -> Env:
         """The current policy and the registry built from it (rebuilt after a reload)."""
@@ -313,16 +336,56 @@ class Gateway:
         except Exception:  # discovery must never take the proxy down
             log.exception("inventory save failed")
 
+    @guarded
     def client_disconnected(self, client: connection.Client) -> None:
         self._denied.discard(client.id)
+        quiet = self._quiet.pop(client.id, None)
+        try:
+            # A client that verifies the certificate after the handshake (curl 8.18 does)
+            # sends no alert: it completes the handshake and hangs up without a request.
+            if quiet is not None and time.monotonic() - quiet[0] <= QUIET_REJECT:
+                self._client_rejected(client, quiet[1], REJECT_AFTER_HANDSHAKE)
+        finally:
+            self._proxy_users.pop(client.id, None)
+
+    def http_connect(self, flow: http.HTTPFlow) -> None:
+        """Explicit mode: remember who opened the tunnel, for the TLS hooks that have no flow.
+        mitmproxy's proxyauth addon ran first and put the username in the metadata."""
+        auth = flow.metadata.get("proxyauth")
+        if auth:
+            self._proxy_users[flow.client_conn.id] = str(auth[0])
+
+    def _conn_source(self, env: Env, client: connection.Client) -> Peer:
+        ip = addr(client.peername)[0]
+        user = self._proxy_users.get(client.id)
+        if user and env.bundle.policy.identity_mode == "proxy_user":
+            return env.registry.source_user(user, ip)
+        return env.registry.source(ip)
+
+    @staticmethod
+    def _dst(env: Env, server_addr: Any, name: str | None) -> tuple[str | None, int | None]:
+        """With an address map (the local stack), the destination is the lab address of the
+        name asked for, not the hostname or the 127.0.0.1 port it maps to."""
+        dip, dport = addr(server_addr)
+        if env.bundle.policy.address_map and (lab := env.registry.lab_ip(name)) is not None:
+            return lab, 443
+        return dip, dport
 
     # --- TLS --------------------------------------------------------------------------------
 
     def _endpoints(
-        self, reg: Registry, src: Peer, client_addr: Any, server_addr: Any, sni: str | None
+        self,
+        reg: Registry,
+        src: Peer,
+        client_addr: Any,
+        server_addr: Any,
+        sni: str | None,
+        mapped: bool = False,
     ) -> dict[str, Any]:
         sip, sport = addr(client_addr)
         dip, dport = addr(server_addr)
+        if mapped and (lab := reg.lab_ip(sni)) is not None:
+            dip, dport = lab, 443  # see _dst
         return {
             "source.ip": sip,
             "source.port": sport,
@@ -367,7 +430,7 @@ class Gateway:
         sni = data.client_hello.sni
         client, server = data.context.client, data.context.server
         ip = addr(client.peername)[0]
-        src = reg.source(ip)
+        src = self._conn_source(env, client)
         allowed = reg.may_passthrough(sni, src.identity)
         if not allowed and not reg.is_passthrough_sni(sni):
             if not self.state.temp_passthrough(ip, sni):
@@ -392,7 +455,8 @@ class Gateway:
         d = decide(hits, self.state.mode)
         if d.enforced:
             self._denied.add(client.id)
-        fields = self._endpoints(reg, src, client.peername, server.address, sni)
+        mapped = bool(env.bundle.policy.address_map)
+        fields = self._endpoints(reg, src, client.peername, server.address, sni, mapped)
         self.emit(
             new_event(
                 "tls.passthrough",
@@ -411,18 +475,40 @@ class Gateway:
         if data.client.id in self._denied:
             # Setting the error kills the connection before it is opened.
             data.server.error = "blocked by AGW policy"
+            return
+        try:
+            amap = self.env().bundle.policy.address_map
+        except Exception:  # no policy: keep the address; the request hooks fail closed
+            log.exception("address map unavailable")
+            return
+        if amap and data.server.address:
+            host, port = data.server.address[:2]
+            if (target := amap.get(f"{host}:{port}")) is not None:
+                ip, _, p = target.rpartition(":")
+                # SNI and certificate checks keep the lab name; only the socket goes local
+                data.server.address = (ip, int(p))
 
     @guarded
     def tls_failed_client(self, data: tls.TlsData) -> None:
+        self._quiet.pop(data.context.client.id, None)
+        self._client_rejected(data.context.client, data.context.server.address, data.conn.error)
+
+    def tls_established_client(self, data: tls.TlsData) -> None:
+        # Decrypted (passthrough never gets here): watch for a close with no request
+        self._quiet[data.context.client.id] = (time.monotonic(), data.context.server.address)
+
+    def requestheaders(self, flow: http.HTTPFlow) -> None:
+        self._quiet.pop(flow.client_conn.id, None)
+
+    def _client_rejected(self, client: connection.Client, server: Any, error: str | None) -> None:
         env = self.env()
-        conn = data.conn
-        ip = addr(conn.peername)[0]
-        src = env.registry.source(ip)
+        ip = addr(client.peername)[0]
+        src = self._conn_source(env, client)
         mode = self.state.mode
-        hit = tls_rules.client_rejected(env, src, ip, conn.sni, enforce=mode == "enforce")
+        hit = tls_rules.client_rejected(env, src, ip, client.sni, enforce=mode == "enforce")
         d = decide([hit], mode)
-        server = data.context.server.address
-        fields = self._endpoints(env.registry, src, conn.peername, server, conn.sni)
+        mapped = bool(env.bundle.policy.address_map)
+        fields = self._endpoints(env.registry, src, client.peername, server, client.sni, mapped)
         self.emit(
             new_event(
                 "tls.failed",
@@ -431,8 +517,8 @@ class Gateway:
                 | {
                     "event.outcome": "failure",
                     "event.type": ["connection", "denied" if d.enforced else "allowed"],
-                    "error.message": conn.error,
-                    "agw.tls.mode": env.registry.tls_mode(conn.sni),
+                    "error.message": error,
+                    "agw.tls.mode": env.registry.tls_mode(client.sni),
                 },
             )
         )
@@ -451,9 +537,9 @@ class Gateway:
         req = flow.request
         reg = env.registry
         src, src_ip = self._source(env, flow)
-        dst_ip, dst_port = addr(flow.server_conn.address)
         sni = flow.client_conn.sni
         host = host_of(req.host_header)
+        dst_ip, dst_port = self._dst(env, flow.server_conn.address, sni or host)
         dst_zone = reg.zone(dst_ip)
         headers = Headers.of(req.headers.items(multi=True))
         body = req.get_content(strict=False)
@@ -829,10 +915,11 @@ class Gateway:
         sni = flow.client_conn.sni
         fields: dict[str, Any] = {}
         reg = self._built[1] if self._built is not None else None
-        if reg is not None:
+        if reg is not None and self._built is not None:
             src = x.src if x is not None else reg.source(addr(flow.client_conn.peername)[0])
             client, server = flow.client_conn.peername, flow.server_conn.address
-            fields = self._endpoints(reg, src, client, server, sni)
+            mapped = bool(self._built[0].policy.address_map)
+            fields = self._endpoints(reg, src, client, server, sni, mapped)
             fields["agw.tls.mode"] = reg.tls_mode(sni)
         fields["destination.domain"] = sni or req.host_header
         fields |= {
@@ -1057,4 +1144,4 @@ class Gateway:
         )
 
 
-addons = [Gateway()]
+addons = [Gateway.from_env()]

@@ -57,8 +57,11 @@ def overlay_path(policy_dir: Path, name: str) -> Path:
     return policy_dir / PROFILES / f"{name}.yaml"
 
 
-def merged(policy_dir: Path, overlay: str | None = None) -> dict[str, Any]:
+def merged(policy_dir: Path, overlay: str | None = None, base: str | None = None) -> dict[str, Any]:
+    """policy.yaml, then the base profile (the local stack's `ci`), then the overlay."""
     raw = read_yaml(policy_dir / POLICY)
+    if base:
+        raw = deep_merge(raw, read_yaml(overlay_path(policy_dir, base)))
     if overlay:
         raw = deep_merge(raw, read_yaml(overlay_path(policy_dir, overlay)))
     return raw
@@ -71,8 +74,8 @@ def schema_errors(raw: Mapping[str, Any], policy_dir: Path) -> list[str]:
     return [f"{'/'.join(map(str, e.absolute_path)) or '(root)'}: {e.message}" for e in errors]
 
 
-def load(policy_dir: Path, overlay: str | None = None) -> Policy:
-    raw = merged(policy_dir, overlay)
+def load(policy_dir: Path, overlay: str | None = None, base: str | None = None) -> Policy:
+    raw = merged(policy_dir, overlay, base)
     errors = schema_errors(raw, policy_dir)
     if errors:
         raise PolicyError("schema: " + "; ".join(errors))
@@ -89,8 +92,8 @@ class Bundle:
     overlay: str | None
 
 
-def load_bundle(policy_dir: Path, overlay: str | None = None) -> Bundle:
-    policy = load(policy_dir, overlay)
+def load_bundle(policy_dir: Path, overlay: str | None = None, base: str | None = None) -> Bundle:
+    policy = load(policy_dir, overlay, base)
     hfile = (policy_dir / policy.heuristics_file).resolve()
     if not hfile.is_relative_to(policy_dir.resolve()):
         raise PolicyError(f"heuristics.file must stay inside {policy_dir}")
@@ -121,8 +124,10 @@ class PolicyStore:
         overlay_file: Path | None = None,
         reload_marker: Path | None = None,
         clock: Callable[[], float] = time.monotonic,
+        base: str | None = None,
     ) -> None:
         self.policy_dir = policy_dir
+        self.base = base
         self.overlay_file = overlay_file
         self.reload_marker = reload_marker
         self._clock = clock
@@ -144,8 +149,9 @@ class PolicyStore:
     def _inputs(self, overlay: str | None) -> tuple[Any, ...]:
         d = self.policy_dir
         paths = [d / POLICY, d / SCHEMA, *sorted((d).glob("*.yaml")), *pinlib.files(d / PINS)]
-        if overlay and OVERLAY_NAME.match(overlay):
-            paths.append(overlay_path(d, overlay))
+        for name in (self.base, overlay):
+            if name and OVERLAY_NAME.match(name):
+                paths.append(overlay_path(d, name))
         extra = [p for p in (self.overlay_file, self.reload_marker) if p is not None]
         return (overlay, *(_stat(p) for p in [*paths, *extra]))
 
@@ -159,7 +165,7 @@ class PolicyStore:
         if stamp == self._stamp and self._bundle is not None:
             return self._bundle
         try:
-            bundle = load_bundle(self.policy_dir, overlay)
+            bundle = load_bundle(self.policy_dir, overlay, self.base)
         except (PolicyError, OSError, ValueError) as e:
             self.error = str(e)
             if self._bundle is None:

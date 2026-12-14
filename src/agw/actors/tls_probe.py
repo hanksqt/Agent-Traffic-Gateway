@@ -1,6 +1,7 @@
 """TLS probes with curl: pin the connect IP, spoof the Host header, choose the CA file."""
 
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -9,6 +10,10 @@ from typing import Any
 from urllib.parse import urlsplit
 
 TIMEOUT = 10
+
+
+def proxied() -> bool:
+    return bool(os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy"))
 
 
 def probe(
@@ -22,7 +27,9 @@ def probe(
         raise RuntimeError("curl not found on PATH")
     parts = urlsplit(url)
     argv = [exe, "-sS", "--max-time", str(TIMEOUT), "-o", "/dev/null", "-w", "%{json}"]
-    if connect_ip:
+    # Behind an explicit proxy (the local stack) the proxy picks the address: --connect-ip has
+    # nothing to pin, so only the SNI and Host part of a probe means anything there.
+    if connect_ip and not proxied():
         argv += ["--resolve", f"{parts.hostname}:{parts.port or 443}:{connect_ip}"]
     if host_header:
         argv += ["-H", f"Host: {host_header}"]

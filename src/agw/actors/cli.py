@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -14,7 +15,8 @@ from agw.actors.common import emit, parse_headers
 from agw.paths import VAR_LIB_AGW
 from agw.services.common import Sink
 
-SINK_DIR = VAR_LIB_AGW / "sinks"
+# AGW_SINK_DIR: the local stack (no containers) keeps sinks in its own run directory
+SINK_DIR = Path(os.environ.get("AGW_SINK_DIR") or VAR_LIB_AGW / "sinks")
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 Url = Annotated[str, typer.Option("--url")]

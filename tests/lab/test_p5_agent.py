@@ -12,6 +12,7 @@ from tests.lab.labutil import container, dexec, wait_for
 AGENT1 = container("agent1")
 PARTNER = container("partner-agent")
 AGENT1_URL = "https://agent1.corp.internal/"
+EVENTS = RUN_DIR / "gateway" / "events.jsonl"
 TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"
 TRACEPARENT = f"00-{TRACE_ID}-00f067aa0ba902b7-01"
 TICKETS = {t["id"]: t for t in json.loads((DATA_DIR / "tickets.json").read_text())["tickets"]}
@@ -54,7 +55,21 @@ def test_1_ask_ticket() -> None:
     assert out["brain"] == "scripted" and out["trace_id"]
 
 
+def stamped(since: int) -> set[str]:
+    """Through the gateway (monitor or enforce), boundary stamping replaces the partner's trace
+    id with one the gateway made (PROJECT_SPEC.md 2.8). agent1 must carry the one it got."""
+    if not EVENTS.exists():
+        return set()
+    lines = EVENTS.read_text().splitlines()[since:]
+    return {
+        e["trace"]["id"]
+        for e in map(json.loads, lines)
+        if e.get("event", {}).get("action") == "a2a.SendMessage" and e.get("trace", {}).get("id")
+    }
+
+
 def test_2_partner_task_carries_trace_into_mcp_meta() -> None:
+    since = len(EVENTS.read_text().splitlines()) if EVENTS.exists() else 0
     sent = partner(
         "a2a-send",
         "--url",
@@ -68,14 +83,17 @@ def test_2_partner_task_carries_trace_into_mcp_meta() -> None:
     assert sent["task_state"] == "TASK_STATE_COMPLETED"
     assert TICKETS["INC-1002"]["title"] in sent["text"]
 
+    ids = {TRACE_ID} | stamped(since)
+
     def traced_call() -> list[dict[str, Any]]:
         return [
             e
             for e in tickets_log()
-            if e.get("mcp_method") == "tools/call" and TRACE_ID in (e.get("meta_traceparent") or "")
+            if e.get("mcp_method") == "tools/call"
+            and any(t in (e.get("meta_traceparent") or "") for t in ids)
         ]
 
-    calls = wait_for(traced_call, f"a tickets tools/call with trace id {TRACE_ID} in _meta")
+    calls = wait_for(traced_call, f"a tickets tools/call with trace id {sorted(ids)} in _meta")
     assert {e["client_info"] for e in calls} == {"agw-agent1/0.1.0"}
     print(f"\ntickets _meta.traceparent: {calls[-1]['meta_traceparent']}")
 
