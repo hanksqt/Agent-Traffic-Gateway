@@ -12,7 +12,7 @@ from opentelemetry.trace import SpanKind
 
 from agw.agent import tracing
 from agw.agent.app import HOST, build_app
-from agw.agent.brains import BRAINS, BrainError, load
+from agw.agent.brains import BRAINS, BrainError, load, set_brain
 from agw.agent.executor import run_task
 from agw.services.common import RequestLog, Settings, serve, setup_logging
 
@@ -45,6 +45,7 @@ def serve_cmd(
     port: Annotated[int, typer.Option("--port")] = DEFAULTS.port,
     tls_dir: Annotated[Path, typer.Option("--tls-dir")] = DEFAULTS.tls_dir,
     log_dir: Annotated[Path, typer.Option("--log-dir")] = DEFAULTS.log_dir,
+    state_dir: Annotated[Path, typer.Option("--state-dir")] = DEFAULTS.state_dir,
 ) -> None:
     """Serve agent1's A2A endpoint over TLS."""
     tracing.setup()
@@ -55,7 +56,20 @@ def serve_cmd(
     settings = Settings(tls_dir=tls_dir, log_dir=log_dir, server_name=HOST, bind=bind, port=port)
     log = setup_logging("agent1", log_dir)
     log.info("starting", extra={"fields": {"service": "agent1", "brain": b.name}})
-    serve(RequestLog(build_app(b), log), settings)
+    serve(RequestLog(build_app(b, state_dir=state_dir), log), settings)
+
+
+@app.command("set-brain")
+def set_brain_cmd(
+    name: Annotated[str, typer.Argument(help=f"{'|'.join(BRAINS)}, or default")],
+    state_dir: Annotated[Path, typer.Option("--state-dir")] = DEFAULTS.state_dir,
+) -> None:
+    """Point the running server at a brain for its next tasks; default goes back to its own."""
+    try:
+        set_brain(state_dir, None if name == "default" else name)
+    except (BrainError, OSError) as e:
+        fail(str(e))
+    typer.echo(json.dumps({"ok": True, "brain": name}))
 
 
 async def _ask(text: str, name: str) -> dict[str, Any]:

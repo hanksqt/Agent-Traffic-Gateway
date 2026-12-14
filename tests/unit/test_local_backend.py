@@ -36,6 +36,10 @@ def test_backend_state_steps_without_processes(tmp_path: Path) -> None:
     assert be.local_path("agent2", "/etc/agw/tlsx") == "/etc/agw/tlsx"
     be.weather_version("v2")
     be.partner_mode("rogue")
+    be.agent_brain("claude")
+    assert (tmp_path / "run" / "state" / "agent1" / "brain").read_text().strip() == "claude"
+    be.agent_brain(None)
+    assert not (tmp_path / "run" / "state" / "agent1" / "brain").exists()
     assert be.events_dir == tmp_path / "run" / "gateway"
     with pytest.raises(local.StackError, match="not found"):
         local._bin("no-such-tool")

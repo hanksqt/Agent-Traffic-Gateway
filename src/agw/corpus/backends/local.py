@@ -24,6 +24,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import IO, Self
 
+from agw.agent import brains
 from agw.gateway import state as gwstate
 from agw.lab.seed import seed
 from agw.paths import DATA_DIR, ETC_AGW, LAB_DIR, POLICY_DIR, REPO_ROOT, RUN_DIR
@@ -260,6 +261,7 @@ class LocalStack:
             _bin("agw-agent"), "serve", "--brain", "scripted", "--bind", HOST,
             "--port", str(port), "--tls-dir", str(self.pki / "nodes" / node),
             "--log-dir", str(self.root / "logs" / node),
+            "--state-dir", str(self.run / "state" / node),
         ]  # fmt: skip
         self._spawn(node, argv, clean_env(proxy_env(node, self.root_crt)))
 
@@ -379,6 +381,9 @@ class LocalBackend:
 
     def partner_mode(self, mode: str) -> None:
         partner.set_mode(self.stack.run / "state" / "partner", mode)
+
+    def agent_brain(self, brain: str | None) -> None:
+        brains.set_brain(self.stack.run / "state" / "agent1", brain)
 
     def act(self, actor: str, args: list[str], brain: str) -> Result:
         node = ACTORS[actor]

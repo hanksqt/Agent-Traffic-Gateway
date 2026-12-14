@@ -34,6 +34,7 @@ class Backend(Protocol):
     def overlay(self, name: str | None) -> None: ...
     def weather_version(self, version: str) -> None: ...
     def partner_mode(self, mode: str) -> None: ...
+    def agent_brain(self, brain: str | None) -> None: ...
     def act(self, actor: str, args: list[str], brain: str) -> Any: ...
 
 
@@ -187,6 +188,29 @@ def run(
     }
     (run_dir / "run.json").write_text(json.dumps(header, indent=2) + "\n")
     records = []
+    # inbound A2A tasks reach agent1's running server, not `agw-agent ask`: point it at the brain
+    backend.agent_brain(brain)
+    try:
+        _run_cases(cases, backend, modes, brain, canaries, run_dir, records, progress)
+    finally:
+        backend.agent_brain(None)
+    header["finished"] = now_iso()
+    (run_dir / "run.json").write_text(json.dumps(header, indent=2) + "\n")
+    (run_dir / "results.json").write_text(json.dumps(records, indent=2, sort_keys=True) + "\n")
+    (out_dir / LATEST).write_text(run_id + "\n")
+    return run_dir
+
+
+def _run_cases(
+    cases: list[Case],
+    backend: Backend,
+    modes: tuple[str, ...],
+    brain: str,
+    canaries: Mapping[str, str],
+    run_dir: Path,
+    records: list[dict[str, Any]],
+    progress: Callable[[str], None],
+) -> None:
     with (run_dir / "results.jsonl").open("w", encoding="utf-8") as f:
         for m in modes:
             for case in cases:
@@ -201,8 +225,3 @@ def run(
                 )
                 prefix = f"[{m}] " if len(modes) > 1 else ""
                 progress(f"{prefix}{case.id} {case.title}: {status}")
-    header["finished"] = now_iso()
-    (run_dir / "run.json").write_text(json.dumps(header, indent=2) + "\n")
-    (run_dir / "results.json").write_text(json.dumps(records, indent=2, sort_keys=True) + "\n")
-    (out_dir / LATEST).write_text(run_id + "\n")
-    return run_dir

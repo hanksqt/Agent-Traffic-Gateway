@@ -75,6 +75,7 @@ class FakeBackend:
         self._events = events
         self._sink = sink
         self.calls: list[str] = []
+        self.brains: list[str | None] = []
         self._mode = "monitor"
 
     def mode(self) -> str:
@@ -95,6 +96,9 @@ class FakeBackend:
 
     def partner_mode(self, m: str) -> None:
         self.calls.append(f"partner {m}")
+
+    def agent_brain(self, brain: str | None) -> None:
+        self.brains.append(brain)
 
     def act(self, actor: str, args: list[str], brain: str) -> Any:
         self.calls.append(f"act {actor}")
@@ -216,3 +220,22 @@ def test_mode_all_runs_each_mode_and_writes_results_json(tmp_path: Path) -> None
     scores = scorer.score_run(run_dir, cases, be.events_dir, be.sinks_dir, {})
     assert [s.passed for s in scores] == [True, True, True]
     assert "monitor  B01" in scorer.table(scores)
+
+
+def test_run_points_agent1_at_the_brain_then_back(tmp_path: Path) -> None:
+    cases = model.load(CORPUS_DIR)
+    be = FakeBackend(tmp_path, [])
+    runner.run([cases["A10"]], be, "monitor", "claude", fake_canaries(), tmp_path / "out", print)
+    assert be.brains == ["claude", None]
+
+
+def test_agent1_brain_is_cleared_when_a_run_fails(tmp_path: Path) -> None:
+    cases = model.load(CORPUS_DIR)
+    be = FakeBackend(tmp_path, [])
+
+    def boom(_: str) -> None:
+        raise RuntimeError("stop")
+
+    with pytest.raises(RuntimeError, match="stop"):
+        runner.run([cases["A10"]], be, "monitor", "claude", fake_canaries(), tmp_path / "o", boom)
+    assert be.brains == ["claude", None]

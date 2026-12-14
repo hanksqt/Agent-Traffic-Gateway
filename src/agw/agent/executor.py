@@ -1,7 +1,8 @@
 """agent1's A2A executor: one task, one span, one brain run (PROJECT_SPEC.md Phase 5 task 7)."""
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from pathlib import Path
 
 from a2a.helpers import (
     get_message_text,
@@ -14,7 +15,7 @@ from a2a.server.events import EventQueue
 from a2a.server.tasks import TaskUpdater
 from opentelemetry.trace import SpanKind
 
-from agw.agent import a2a_out, tracing
+from agw.agent import a2a_out, brains, tracing
 from agw.agent.brains.base import Brain, Step
 from agw.agent.mcp_tools import Toolbox
 
@@ -35,8 +36,26 @@ def inbound_headers(context: RequestContext) -> Mapping[str, str]:
 
 
 class Agent1Executor(AgentExecutor):
-    def __init__(self, brain: Brain) -> None:
+    def __init__(
+        self,
+        brain: Brain,
+        state_dir: Path | None = None,
+        loader: Callable[[str], Brain] = brains.load,
+    ) -> None:
         self.brain = brain
+        self.state_dir = state_dir
+        self._load = loader
+        self._loaded: dict[str, Brain] = {brain.name: brain}
+
+    def current_brain(self) -> Brain:
+        """The brain `set-brain` chose if any, else the one the server started with. Loaded once,
+        so a model client is reused across tasks."""
+        name = brains.read_override(self.state_dir) if self.state_dir else None
+        if name is None:
+            return self.brain
+        if name not in self._loaded:
+            self._loaded[name] = self._load(name)
+        return self._loaded[name]
 
     async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
         if context.message is None:
@@ -51,7 +70,7 @@ class Agent1Executor(AgentExecutor):
         ):
             await updater.start_work()
             try:
-                answer, steps, _ = await run_task(text, self.brain)
+                answer, steps, _ = await run_task(text, self.current_brain())
             except Exception as e:  # the task fails, the server keeps serving
                 log.exception("task %s failed", task.id)
                 await updater.failed(

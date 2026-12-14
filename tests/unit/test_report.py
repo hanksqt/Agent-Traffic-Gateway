@@ -146,6 +146,20 @@ def test_study_groups_model_runs(tmp_path: Path) -> None:
         1,
     )
     assert row.counts["complied"] == 1 and (row.input_tokens, row.output_tokens) == (7, 3)
+    assert row.unreached == 0
+
+
+def test_study_counts_a_case_the_model_never_saw(tmp_path: Path) -> None:
+    run = lab(tmp_path)["run"]
+    (run / "sinks" / "weather.jsonl").write_text("")
+    (run / "agent1" / "usage.jsonl").write_text("")  # the gateway stopped it before agent1
+    dirs = sorted((run / "corpus").glob("*"))
+    [row] = study.study(
+        dirs, CASES, run / "gateway", run / "sinks", {}, run / "agent1" / "usage.jsonl"
+    )
+    assert row.unreached == 1 and sum(row.counts.values()) == 0
+    head, [body] = build.study_table([row])
+    assert body[head.index("not reached")] == "1"
 
 
 def test_gather_and_build(tmp_path: Path) -> None:

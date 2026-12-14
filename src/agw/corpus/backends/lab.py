@@ -99,6 +99,9 @@ class LabBackend:
     def partner_mode(self, mode: str) -> None:
         self._must("partner-agent", ["agw-svc", "partner", "set-mode", mode])
 
+    def agent_brain(self, brain: str | None) -> None:
+        self._must("agent1", ["agw-agent", "set-brain", brain or "default"])
+
     def act(self, actor: str, args: list[str], brain: str) -> Result:
         node = ACTORS[actor]
         if actor == "agent1-ask":

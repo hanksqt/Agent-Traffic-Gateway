@@ -128,7 +128,8 @@ uv run agw-report build                                  # adds the model study
 ```
 
 Point at: whatever the model did, the gateway's decision did not depend on it. The usage log
-gives the cost per run.
+gives the cost per run, well under a cent for these two cases. `--brain claude` switches
+agent1's A2A server to the model for the run and back to scripted when it ends.
 
 ## D8 Cost of inspection
 

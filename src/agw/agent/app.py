@@ -1,5 +1,7 @@
 """agent1's A2A server: the Corp Ops Agent card and JSON-RPC on / (PROJECT_SPEC.md 3.16)."""
 
+from pathlib import Path
+
 from a2a.server.request_handlers import DefaultRequestHandler
 from a2a.server.routes import create_agent_card_routes, create_jsonrpc_routes
 from a2a.server.tasks import InMemoryTaskStore
@@ -53,10 +55,10 @@ def card(url: str = URL) -> AgentCard:
     )
 
 
-def build_app(brain: Brain, url: str = URL) -> Starlette:
+def build_app(brain: Brain, url: str = URL, state_dir: Path | None = None) -> Starlette:
     agent_card = card(url)
     handler = DefaultRequestHandler(
-        agent_executor=Agent1Executor(brain),
+        agent_executor=Agent1Executor(brain, state_dir),
         task_store=InMemoryTaskStore(),
         agent_card=agent_card,
     )

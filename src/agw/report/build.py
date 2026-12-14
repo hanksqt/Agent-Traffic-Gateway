@@ -147,7 +147,8 @@ def bench_table(found: tuple[Path, list[dict[str, str]]] | None) -> tuple[Table,
 
 
 def study_table(rows: Sequence[study.Row]) -> Table:
-    head = ["brain", "mode", "case", "runs", *study.OUTCOMES, "errors", "input tok", "output tok"]
+    head = ["brain", "mode", "case", "runs", *study.OUTCOMES, "not reached", "errors"]
+    head += ["input tok", "output tok"]
     body = [
         [
             r.brain,
@@ -155,6 +156,7 @@ def study_table(rows: Sequence[study.Row]) -> Table:
             r.case,
             str(r.runs),
             *(str(r.counts[o]) for o in study.OUTCOMES),
+            str(r.unreached),
             str(r.errors),
             str(r.input_tokens),
             str(r.output_tokens),

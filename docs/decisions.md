@@ -164,13 +164,17 @@ at the bottom of each section.
 | B116 | 12 | `make check-p12` never calls sudo: it refuses to run while Docker answers, so the owner stops Docker first (`sudo systemctl stop docker.socket docker`) and starts it after | No sudo from scripts or agents |
 | B117 | 12 | `policy/profiles/passthrough-temp.yaml` sets `tls.on_client_reject: passthrough_temp` for demo D6 | The demo needs a runnable switch |
 | B118 | 12 | The latency table in docs/results.md was measured again after Phase 12 (n 200, three repeats). Bypass, which never touches the gateway, came out about twice the Phase 11 run (p50 3.0 against 1.5 ms), so the host was busier; the added cost of inspection stayed about 4 ms at p50 on a reused connection | Numbers are reported as measured, with the machine |
+| B119 | 12 | `agw-corpus run --brain X` now also points agent1's running A2A server at X: `agw-agent set-brain` writes a file in agent1's state directory, the server reads it on every task, and the runner clears it when the run ends, even after a failure. Before this, `--brain` only reached `agw-agent ask`, so A10, A12 and A15 (where the partner sends the task) ran on the scripted brain under a claude label | The first study run showed 0 tokens for those three cases. Its six runs were moved to `run/corpus-mislabeled/` and are not in the report. The file lives inside the container, so a lab restart always goes back to scripted and cannot keep spending |
+| B120 | 12 | New model study outcome, not reached: agent1 made no model call in the case window, so the gateway stopped the attack before the model saw it | Counting those as refused would credit the model with what the gateway did (enforce A15) |
+| B121 | 12 | The real model study was run (replaces B103): claude-haiku-5-5, A03, A07, A10, A12 and A15, three rounds in monitor and in enforce, 30 tasks, 115,744 input and 14,987 output tokens. One leak in 30 (A12, monitor) | Owner added the key after the 1.0.0 release |
+| B122 | 12 | Start lab checks only after every node reports healthy following `make lab-up`. The gateway rotates `events.jsonl` when it starts, and check-p6 counts lines in that file first, so starting it mid-boot made 4 of 9 tests see no events | Seen once after a rebuild; the same check passed 9 of 9 a minute later |
 
 ## [verify] items
 
 | Item | Phase | Result |
 |---|---|---|
 | Versioned uv installer URL `https://astral.sh/uv/0.13.15/install.sh` | 0 | Works: redirects to the 0.13.15 release installer (`APP_VERSION="0.13.15"`) |
-| Spend limit setting in the Claude Console | 0 | Open: check in the Console by hand. Fallback: watch `usage.jsonl` |
+| Spend limit setting in the Claude Console | 0 | Not checked from here. The fallback held: `run/agent1/usage.jsonl` put the whole study at about 0.02 USD (B121) |
 | Small Ollama model with `tools` | 0 | Skipped: Ollama is optional and not installed |
 | ruff 0.17.7 accepts `target-version = "py314"` | 1 | Yes: `ruff check .` runs clean with it |
 | `[tool.uv] required-version` setting name | 1 | Correct: `uv sync` gives no unknown-key warning |
