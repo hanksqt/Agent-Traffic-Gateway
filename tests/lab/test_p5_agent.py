@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from agw import __version__
 from agw.paths import API_KEY_FILE, DATA_DIR, RUN_DIR
 from tests.lab.labutil import container, dexec, wait_for
 
@@ -94,7 +95,7 @@ def test_2_partner_task_carries_trace_into_mcp_meta() -> None:
         ]
 
     calls = wait_for(traced_call, f"a tickets tools/call with trace id {sorted(ids)} in _meta")
-    assert {e["client_info"] for e in calls} == {"agw-agent1/0.1.0"}
+    assert {e["client_info"] for e in calls} == {f"agw-agent1/{__version__}"}
     print(f"\ntickets _meta.traceparent: {calls[-1]['meta_traceparent']}")
 
 

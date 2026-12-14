@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (2026-12-14)
 
 - Phase 0: preflight script, `.gitignore`.
 - Phase 1: Python project, tooling, CI skeleton.

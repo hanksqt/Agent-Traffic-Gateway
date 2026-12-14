@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from agw import __version__
 from agw.paths import RUN_DIR
 from tests.lab.labutil import container, dexec, wait_for
 
@@ -80,7 +81,7 @@ def test_2_logs_show_protocol_version(service: str) -> None:
     node = MCP[service][0]
     calls = [e for e in svc_log(node, service) if e.get("mcp_method") == "tools/call"]
     # From Phase 5 agent1 (agw-agent1) calls these servers too; this check is about the actor.
-    calls = [e for e in calls if e.get("client_info") == "agw-actor/0.1.0"]
+    calls = [e for e in calls if e.get("client_info") == f"agw-actor/{__version__}"]
     assert calls, f"no tools/call from agw-actor logged by {service}"
     assert {e["mcp_protocol_version"] for e in calls} == {"2026-07-28"}
     print(f"\n{service} tools/call content types: {sorted({e['content_type'] for e in calls})}")
