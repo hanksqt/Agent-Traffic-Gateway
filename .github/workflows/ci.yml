@@ -44,7 +44,8 @@ jobs:
         run: uv run pytest -m e2e_local
 
       - name: Corpus (local backend)
-        if: hashFiles('corpus/**/*.yaml') != ''
+        # The lab backend needs Docker; this step waits for the local backend (Phase 12).
+        if: hashFiles('src/agw/corpus/backends/local.py') != ''
         run: |
           uv run agw-corpus run --backend local --mode enforce --brain scripted
           uv run agw-corpus score --require-all

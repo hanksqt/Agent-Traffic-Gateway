@@ -122,6 +122,7 @@ at the bottom of each section.
 | B74 | 8 | `agw.mcp.era` holds the protocol version string or `legacy` | Easier to read than a category, and the version is what MCP-006 judges |
 | B75 | 8 | Pins under `policy/pins` were generated from the in-process services (`tests/unit/lab_pins.py`) with `pinned_at` 2026-12-13, and `tests/unit/test_pins.py` checks they still match the served definitions | Pins stay true to the lab without needing the lab to run tests |
 | B76 | 8 | Actor commands unwrap `ExceptionGroup` to the first error in their JSON output | SDK task groups hid the real error (`unhandled errors in a TaskGroup`) |
+| B77 | 8 | The CI corpus step is gated on `src/agw/corpus/backends/local.py` existing, not on `corpus/*.yaml` (amends B7) | The case files arrive in Phase 8 but the local backend only in Phase 12; CI has no Docker for the lab backend |
 
 ## [verify] items
 
