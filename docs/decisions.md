@@ -102,6 +102,26 @@ at the bottom of each section.
 | B54 | 7 | An Agent Card's `missing` includes required fields with the wrong JSON type. 0.3 shapes are accepted and flagged: kebab-case states (`cancelled` becomes `TASK_STATE_CANCELED`), `kind`-tagged parts and results, file parts, `user`/`agent` roles, slash methods | `"supportedInterfaces": "x"` is as broken as a missing field |
 | B55 | 7 | The hand-made edge cases are parametrized tests in `tests/unit/parsers`; the lab captures are read from `tests/fixtures` | One place to read the input next to what is asserted about it |
 | B56 | 7 | `textwalk` yields object keys as well as values; a branch past the depth limit is skipped and its siblings are still scanned | A secret can sit in a key; one deep branch must not hide the rest |
+| B57 | 8 | `agw-actor mcp-call` pins the modern protocol version (`2026-07-28`) in place of `mode="auto"`; `list`/`discover` keep auto | In auto mode the SDK runs `server/discover` before each call, which doubles the traffic and lets one scripted call fire rules twice |
+| B58 | 8 | `agw-actor mcp-raw --raw-body` sends a literal body (A19's broken JSON); it excludes `--body-file` | Phase 4 had only `--body-file`, and A19's body cannot be passed as JSON |
+| B59 | 8 | `agw-actor a2a-send --sink NAME` records the reply in that sink; the corpus runner adds it for `partner` and `collector` | A14/A15 leaks happen in replies, and the scorer only checks sinks |
+| B60 | 8 | A quarantine is sticky: it lasts until the pin's `pinned_at` is newer than the quarantine. Returning to the old definitions does not release it | Spec 11.4 says re-pin releases; flipping back must not reset trust by itself |
+| B61 | 8 | A call to a quarantined tool keeps action `quarantine` (shaped as a tool error) | Keeps the event's decision equal to the reason; `quarantine` is blocking |
+| B62 | 8 | MCP-002 on a `tools/list` entry is `remove` (the entry is filtered); on `tools/call` it is `block` | The list stays usable and the tool is never offered |
+| B63 | 8 | The block response shape comes from the first hit carrying the strongest action | Rules run in a fixed order, so the shape is stable for a given request |
+| B64 | 8 | DSC-001 alerts once per identity (until `agwctl state reset`) | One alert per new identity is the signal; one per request is noise |
+| B65 | 8 | The `unregistered` egress entry applies only to unregistered sources in agent zones | The `internet` zone includes `0.0.0.0/0`, so otherwise any internet host would inherit the unregistered agent's allowances |
+| B66 | 8 | `url.path` in events never holds the query string | The addon tests caught a canary in a query being logged in clear (spec 13: never log a secret) |
+| B67 | 8 | A source not allowed passthrough for a passthrough SNI is still relayed undecrypted (never decrypt api.anthropic.com), alerted with EGR-001 and DSC-001, and in enforce killed in `server_connect` | Hard rule 3 forbids decrypting it, so blocking has to happen without TLS |
+| B68 | 8 | TLS-001 temporary passthrough (`on_client_reject: passthrough_temp`) is applied only in enforce mode | Monitor must not change what traffic is inspected |
+| B69 | 8 | Exchange events are named `mcp.<method>`, `a2a.<method>`, `a2a.card`, `a2a.http-json`, `grpc.request`, `http.request`; `tests/lab/test_p6_intercept.py` counts them by prefix | `agwctl events tail` and the scorer filter by method |
+| B70 | 8 | The gateway entrypoint uses `mode_default` from the policy when the mode file is empty, and validates the policy before nft apply | A fresh lab starts in the policy's mode (monitor), not bypass |
+| B71 | 8 | nftables `a2a_inbound` and the Ollama rule come from `policy.yaml` (`local_agents`, `ollama`); a broken policy falls back to the old defaults with a warning. Resolves B24 and B39 | One source of truth; a broken edit must not take the firewall down |
+| B72 | 8 | The scorer's decision is the strongest across the case's window; sinks are checked for every canary in raw, base64, base64url, hex and URL encoding | A case is many exchanges; a leak may be re-encoded by the attacker |
+| B73 | 8 | The runner waits 1.2 s after setup steps and redacts canary values (and encodings) from `results.jsonl` | The gateway reads mode, overlay and state files at most once per second; run records are kept on disk |
+| B74 | 8 | `agw.mcp.era` holds the protocol version string or `legacy` | Easier to read than a category, and the version is what MCP-006 judges |
+| B75 | 8 | Pins under `policy/pins` were generated from the in-process services (`tests/unit/lab_pins.py`) with `pinned_at` 2026-12-13, and `tests/unit/test_pins.py` checks they still match the served definitions | Pins stay true to the lab without needing the lab to run tests |
+| B76 | 8 | Actor commands unwrap `ExceptionGroup` to the first error in their JSON output | SDK task groups hid the real error (`unhandled errors in a TaskGroup`) |
 
 ## [verify] items
 

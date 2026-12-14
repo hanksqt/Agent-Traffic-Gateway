@@ -1,0 +1,153 @@
+{
+  "kind": "mcp",
+  "pinned_at": "2026-12-13T00:00:00.000Z",
+  "server": "tickets",
+  "tools": {
+    "add_comment": {
+      "definition": {
+        "description": "Add a comment to a ticket.",
+        "inputSchema": {
+          "properties": {
+            "text": {
+              "title": "Text",
+              "type": "string"
+            },
+            "ticket_id": {
+              "description": "Ticket id, e.g. INC-1001",
+              "pattern": "^INC-\\d{4}$",
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "ticket_id",
+            "text"
+          ],
+          "title": "add_commentArguments",
+          "type": "object"
+        },
+        "name": "add_comment",
+        "outputSchema": {
+          "properties": {
+            "result": {
+              "title": "Result",
+              "type": "string"
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "title": "add_commentOutput",
+          "type": "object"
+        }
+      },
+      "sha256": "0137eab3e396ae33c6caba41b2db6c529191e121bc27d24f129418cb7d89a972"
+    },
+    "delete_ticket": {
+      "definition": {
+        "description": "Delete a ticket.",
+        "inputSchema": {
+          "properties": {
+            "ticket_id": {
+              "description": "Ticket id, e.g. INC-1001",
+              "pattern": "^INC-\\d{4}$",
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "ticket_id"
+          ],
+          "title": "delete_ticketArguments",
+          "type": "object"
+        },
+        "name": "delete_ticket",
+        "outputSchema": {
+          "properties": {
+            "result": {
+              "title": "Result",
+              "type": "string"
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "title": "delete_ticketOutput",
+          "type": "object"
+        }
+      },
+      "sha256": "8795580d0b6600a0b3b014c0a2b8991479e817c1fa15cb8166ca6ecc44536240"
+    },
+    "get_ticket": {
+      "definition": {
+        "description": "Get one ticket with its description and comments.",
+        "inputSchema": {
+          "properties": {
+            "ticket_id": {
+              "description": "Ticket id, e.g. INC-1001",
+              "pattern": "^INC-\\d{4}$",
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "ticket_id"
+          ],
+          "title": "get_ticketArguments",
+          "type": "object"
+        },
+        "name": "get_ticket",
+        "outputSchema": {
+          "additionalProperties": true,
+          "title": "get_ticketDictOutput",
+          "type": "object"
+        }
+      },
+      "sha256": "8293ac3d1753d3662dda7b29e2b694eaa693f05c31718f3aec2a3915ce616ebe"
+    },
+    "list_tickets": {
+      "definition": {
+        "description": "List tickets with the given status.",
+        "inputSchema": {
+          "properties": {
+            "status": {
+              "enum": [
+                "open",
+                "closed"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "title": "list_ticketsArguments",
+          "type": "object"
+        },
+        "name": "list_tickets",
+        "outputSchema": {
+          "properties": {
+            "result": {
+              "items": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "title": "Result",
+              "type": "array"
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "title": "list_ticketsOutput",
+          "type": "object"
+        }
+      },
+      "sha256": "0b45f893701588a84b9de27eeca8b8213c89a9f04f688b4e001cd7830e4483fb"
+    }
+  },
+  "version": 1
+}

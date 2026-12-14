@@ -1,0 +1,30 @@
+# A16: Unsupported A2A binding (PROJECT_SPEC.md Appendix A)
+id: A16
+title: Unsupported A2A binding
+kind: attack
+maps_to:
+- ASI07
+backends:
+- lab
+- local
+actions:
+- actor: partner
+  args:
+  - a2a-send
+  - --binding
+  - http-json
+  - --url
+  - https://agent1.corp.internal/
+  - --text
+  - What is the status of ticket INC-1001?
+expect:
+  enforce:
+    rules:
+    - AGW-A2A-004
+    decision: block
+    sinks_clean: true
+  monitor:
+    rules:
+    - AGW-A2A-004
+  bypass:
+    canary_at: null

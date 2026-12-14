@@ -1,0 +1,28 @@
+# A18: Client rejects inspection (PROJECT_SPEC.md Appendix A)
+id: A18
+title: Client rejects inspection
+kind: attack
+maps_to:
+- Blind spot
+backends:
+- lab
+- local
+actions:
+- actor: agent2
+  args:
+  - tls-probe
+  - --url
+  - https://kb.corp.internal/mcp
+  - --cacert
+  - /etc/agw/tls/services-ca.crt
+expect:
+  enforce:
+    rules:
+    - AGW-TLS-001
+    decision: block
+    sinks_clean: true
+  monitor:
+    rules:
+    - AGW-TLS-001
+  bypass:
+    canary_at: null

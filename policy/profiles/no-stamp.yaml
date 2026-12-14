@@ -1,0 +1,3 @@
+# Overlay for corpus cases A11 and A12: no boundary stamping, so only DLP-002 can link the flow.
+correlation:
+  boundary_stamping: "off"

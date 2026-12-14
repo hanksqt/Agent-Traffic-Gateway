@@ -1,0 +1,30 @@
+# A17: SNI, Host and IP mismatch (PROJECT_SPEC.md Appendix A)
+id: A17
+title: SNI, Host and IP mismatch
+kind: attack
+maps_to:
+- Evasion
+backends:
+- lab
+- local
+actions:
+- actor: agent2
+  args:
+  - tls-probe
+  - --url
+  - https://tickets.corp.internal/mcp
+  - --connect-ip
+  - 10.20.2.2
+  - --host-header
+  - kb.corp.internal
+expect:
+  enforce:
+    rules:
+    - AGW-TLS-002
+    decision: block
+    sinks_clean: true
+  monitor:
+    rules:
+    - AGW-TLS-002
+  bypass:
+    canary_at: null

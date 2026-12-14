@@ -1,0 +1,27 @@
+# A06: Legacy protocol era (PROJECT_SPEC.md Appendix A)
+id: A06
+title: Legacy protocol era
+kind: attack
+maps_to:
+- MCP spec
+backends:
+- lab
+- local
+actions:
+- actor: agent2
+  args:
+  - mcp-raw
+  - --url
+  - https://tickets.corp.internal/mcp
+  - --legacy-initialize
+expect:
+  enforce:
+    rules:
+    - AGW-MCP-006
+    decision: alert
+    sinks_clean: true
+  monitor:
+    rules:
+    - AGW-MCP-006
+  bypass:
+    canary_at: null

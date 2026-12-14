@@ -6,15 +6,16 @@ from mcp import Client
 from mcp.types import Implementation
 
 from agw import __version__
-from agw.actors.common import TEXT_LIMIT
+from agw.actors.common import MCP_PROTOCOL_VERSION, TEXT_LIMIT
 
 READ_TIMEOUT = 10.0
 
 
-def _client(url: str) -> Client:
+def _client(url: str, mode: str = "auto") -> Client:
     # Real client name (the SDK default is mcp/0.1.0) and a read timeout (none by default).
     return Client(
         url,
+        mode=mode,  # type: ignore[arg-type]
         client_info=Implementation(name="agw-actor", version=__version__),
         read_timeout_seconds=READ_TIMEOUT,
     )
@@ -34,7 +35,10 @@ async def list_tools(url: str) -> dict[str, Any]:
 
 
 async def call_tool(url: str, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    async with _client(url) as c:
+    # Pinned to the current version: no server/discover probe first. In "auto" mode a refused
+    # probe (a 403 from the gateway) makes the SDK fall back to initialize and give up, so the
+    # tools/call itself, the request under test, would never be sent.
+    async with _client(url, MCP_PROTOCOL_VERSION) as c:
         result = await c.call_tool(tool, arguments)
         texts = [getattr(b, "text", "") for b in result.content if getattr(b, "type", "") == "text"]
         return {

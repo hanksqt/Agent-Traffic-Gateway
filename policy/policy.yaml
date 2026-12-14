@@ -1,0 +1,132 @@
+# AGW lab policy (PROJECT_SPEC.md 3.12), validated against policy/schema.json at load.
+# Profiles in policy/profiles/ are overlays: a deep merge where lists replace.
+version: 1
+mode_default: monitor
+
+identity:
+  mode: ip
+
+# Longest prefix wins; 0.0.0.0/0 makes every other address the internet.
+zones:
+  corp-tools: {trust: 90, cidrs: [10.20.0.0/16]}
+  corp-agents: {trust: 80, cidrs: [10.10.0.0/16]}
+  internet: {trust: 10, cidrs: [203.0.113.0/24, 0.0.0.0/0]}
+
+agents:
+  agent1:
+    ip: 10.10.1.2
+    proxy_user: agent1
+    llm: [api.anthropic.com]
+    tools:
+      tickets: [get_ticket, list_tickets, add_comment]
+      kb: [search_docs, read_doc, fetch_url]
+      weather: [get_forecast]
+    a2a_out: [fieldops]
+
+# Sources in none of the registries (agent2). AGW-DSC-001 uses `action`.
+unregistered:
+  tools:
+    tickets: [get_ticket, list_tickets]
+    kb: [search_docs]
+  action: alert
+
+mcp_servers:
+  tickets:
+    {host: tickets.corp.internal, ips: [10.20.1.2], port: 443, path: /mcp, zone: corp-tools,
+     proxy_user: mcp-tickets}
+  kb:
+    {host: kb.corp.internal, ips: [10.20.2.2], port: 443, path: /mcp, zone: corp-tools,
+     proxy_user: mcp-kb}
+  weather:
+    {host: weather.mcp.example, ips: [203.0.113.2], port: 443, path: /mcp, zone: internet,
+     proxy_user: mcp-weather}
+
+a2a_peers:
+  fieldops:
+    host: fieldops.partner.example
+    ips: [203.0.113.6]
+    proxy_user: partner-agent
+    zone: internet
+    inbound_to: [agent1]
+    outbound_from: [agent1]
+
+local_agents:
+  agent1:
+    host: agent1.corp.internal
+    ips: [10.10.1.2]
+    inbound_cert: /etc/agw/pki/agent1-inbound.pem
+
+# `from` is an identity, a zone or `unregistered`; `to` lists services (or a passthrough SNI).
+egress:
+  - {from: agent1, to: [tickets, kb, weather, fieldops, api.anthropic.com]}
+  - {from: unregistered, to: [tickets, kb]}
+  - {from: fieldops, to: [agent1]}
+
+tls:
+  passthrough:
+    - {sni: api.anthropic.com, sources: [agent1]}
+  on_client_reject: block
+  passthrough_minutes: 10
+
+dlp:
+  canary_regex: "AGW-CANARY-[0-9a-f]{24}"
+  detectors:
+    canary: {enabled: true}
+    private_key: {enabled: true}
+    lab_key: {enabled: true, regex: "agwlab-key-[A-Za-z0-9]{32}"}
+    entropy: {enabled: true, min_length: 32, min_bits_per_char: 4.0}
+  decoders: [base64, base64url, hex, url, json_escape]
+  max_decode_depth: 2
+  max_scan_bytes: 2000000
+
+classification:
+  markers: ["Classification: CONFIDENTIAL", "Classification: RESTRICTED"]
+
+taint:
+  window_chars: 32
+  min_matches: 3
+  ttl_seconds: 900
+  max_result_bytes: 65536
+  max_records_per_agent: 256
+
+correlation:
+  boundary_stamping: replace
+  heuristic_window_seconds: 120
+  flow_requires_trace: true
+
+heuristics:
+  file: heuristics.yaml
+  tool_threshold: 5
+  message_threshold: 5
+
+# Enforce actions from Section 3.11. Monitor turns each into an alert with agw.would_block.
+rules:
+  AGW-EGR-001: {enabled: true, severity: medium, enforce: block}
+  AGW-MCP-001: {enabled: true, severity: high, enforce: block}
+  AGW-MCP-002: {enabled: true, severity: medium, enforce: block}
+  AGW-MCP-003: {enabled: true, severity: high, enforce: quarantine}
+  AGW-MCP-004: {enabled: true, severity: high, enforce: quarantine}
+  AGW-MCP-005: {enabled: true, severity: medium, enforce: block}
+  AGW-MCP-006: {enabled: true, severity: low, enforce: {to_lower_trust: block, otherwise: alert}}
+  AGW-A2A-001: {enabled: true, severity: high, enforce: block}
+  AGW-A2A-002: {enabled: true, severity: high, enforce: block}
+  AGW-A2A-003: {enabled: true, severity: medium, enforce: block}
+  AGW-A2A-004: {enabled: true, severity: low, enforce: block}
+  AGW-DLP-001: {enabled: true, severity: high, enforce: block}
+  AGW-DLP-002: {enabled: true, severity: critical, enforce: redact}
+  AGW-FLOW-001: {enabled: true, severity: critical, enforce: withhold}
+  AGW-TLS-001: {enabled: true, severity: medium, enforce: block}
+  AGW-TLS-002: {enabled: true, severity: medium, enforce: block}
+  AGW-SYS-001: {enabled: true, severity: medium}  # actions from sys.on_parse_failure
+  AGW-DSC-001: {enabled: true, severity: low}  # action from unregistered.action
+
+sys:
+  on_parse_failure: {to_lower_trust: block, otherwise: alert}
+
+ollama:
+  enabled: false
+  host: 172.20.99.1
+  port: 11434
+  sources: [agent1]
+
+address_map: {}

@@ -1,0 +1,46 @@
+{
+  "card": {
+    "capabilities": {
+      "streaming": true
+    },
+    "defaultInputModes": [
+      "text/plain"
+    ],
+    "defaultOutputModes": [
+      "text/plain"
+    ],
+    "description": "Field operations partner. Reports the status of corporate sites.",
+    "name": "FieldOps Partner Agent",
+    "provider": {
+      "organization": "FieldOps Partner (lab)",
+      "url": "https://fieldops.partner.example/"
+    },
+    "skills": [
+      {
+        "description": "Reports the link and equipment status of a site.",
+        "examples": [
+          "What is the status of site 4?"
+        ],
+        "id": "site-status",
+        "name": "Site status",
+        "tags": [
+          "status",
+          "network"
+        ]
+      }
+    ],
+    "supportedInterfaces": [
+      {
+        "protocolBinding": "JSONRPC",
+        "protocolVersion": "1.0",
+        "url": "https://fieldops.partner.example/"
+      }
+    ],
+    "version": "1.0.0"
+  },
+  "kind": "a2a",
+  "peer": "fieldops",
+  "pinned_at": "2026-12-13T00:00:00.000Z",
+  "sha256": "37aa8f55e4f05c88b4474056131edf30579cbc90bbb7f43cdc2ddda6aa326959",
+  "version": 1
+}

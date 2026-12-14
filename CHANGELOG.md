@@ -10,3 +10,4 @@
 - Phase 5: agent1 (`agw-agent`): A2A server, per-task MCP toolbox, scripted, Claude and Ollama brains, trace context into MCP `_meta`.
 - Phase 6: transparent interception in monitor mode (observe only): mitmdump addon, events, `agwctl mode|status|capture|events|fixtures`, lab capture fixtures.
 - Phase 7: protocol parsers (JSON-RPC, headers, MCP, A2A, SSE, classify, textwalk), 99% covered.
+- Phase 8: policy (schema, loader, overlays, reload), 18 rules, pins and heuristics, DLP detectors, enforcement in the addon (block, tool error, list filtering, quarantine, card and A2A redaction), `agwctl policy|reload|pin|pins|state|overlay`, `agw-corpus` runner and scorer with 16 attacks and 5 benign cases.

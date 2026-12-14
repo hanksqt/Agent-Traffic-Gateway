@@ -4,7 +4,8 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 .PHONY: help preflight sync lint test pki images lab-up lab-down lab-status ci \
-	mode events check-p0 check-p1 check-p2 check-p3 check-p4 check-p5 check-p6 check-p7
+	mode events corpus check-p0 check-p1 check-p2 check-p3 check-p4 check-p5 check-p6 check-p7 \
+	check-p8
 
 help:
 	@grep -E '^[a-z0-9-]+:' Makefile | cut -d: -f1 | sort | tr '\n' ' '; echo
@@ -58,9 +59,15 @@ mode:
 events:
 	docker exec $$([ -t 0 ] && echo -it) clab-agw-agw agwctl events tail
 
-# The corpus step joins in Phase 8, when agw-corpus exists.
+corpus:
+	uv run agw-corpus run --backend lab --mode enforce --brain scripted
+	uv run agw-corpus score
+
+# The corpus runs against the lab here; CI validates the case files (the local backend runs
+# them in Phase 12).
 ci: lint
 	uv run pytest -m "unit or addon or e2e_local"
+	uv run agw-corpus validate
 
 check-p0: preflight
 
@@ -99,3 +106,12 @@ check-p6:
 check-p7:
 	uv run pytest tests/unit/parsers -q --cov=agw.gateway.parsers --cov-fail-under=90
 	@echo "check-p7: PASS"
+
+P8_CASES := A01,A02,A03,A04,A05,A06,A07,A08,A09,A13,A14,A15,A16,A17,A18,A19,B01,B02,B05,B06,B07
+
+check-p8:
+	uv run pytest tests/unit/policy tests/unit/dlp tests/unit/test_pins.py tests/unit/test_heuristics.py
+	uv run pytest -m addon
+	uv run agw-corpus run --backend lab --mode enforce --brain scripted --only $(P8_CASES)
+	uv run agw-corpus score --require-all
+	@echo "check-p8: PASS"

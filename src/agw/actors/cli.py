@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any
@@ -10,6 +11,10 @@ import typer
 
 from agw.actors import a2a_raw, mcp_raw, mcp_sdk, tls_probe
 from agw.actors.common import emit, parse_headers
+from agw.paths import VAR_LIB_AGW
+from agw.services.common import Sink
+
+SINK_DIR = VAR_LIB_AGW / "sinks"
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 Url = Annotated[str, typer.Option("--url")]
@@ -20,6 +25,8 @@ def run(fn: Callable[[], dict[str, Any]]) -> None:
     try:
         out = fn()
     except Exception as e:  # noqa: BLE001 - every failure must still be one JSON object
+        while isinstance(e, ExceptionGroup) and e.exceptions:
+            e = e.exceptions[0]  # the SDK's task groups wrap the error that matters
         out = {"ok": False, "error": f"{type(e).__name__}: {e}"}
     emit(out)
     if not out.get("ok"):
@@ -60,6 +67,7 @@ def mcp_raw_cmd(
     header: Annotated[list[str] | None, typer.Option("--header", help="'K: V', repeatable")] = None,
     legacy_initialize: Annotated[bool, typer.Option("--legacy-initialize")] = False,
     body_file: Annotated[Path | None, typer.Option("--body-file", exists=True)] = None,
+    raw_body: Annotated[str | None, typer.Option("--raw-body", help="Body sent verbatim")] = None,
 ) -> None:
     """A hand-built MCP POST (headers and body under your control)."""
     run(
@@ -71,6 +79,7 @@ def mcp_raw_cmd(
             parse_headers(header or []),
             legacy_initialize,
             body_file,
+            raw_body,
         )
     )
 
@@ -91,9 +100,24 @@ def a2a_send(
     traceparent: Annotated[str | None, typer.Option("--traceparent")] = None,
     no_version: Annotated[bool, typer.Option("--no-version")] = False,
     binding: Annotated[str, typer.Option("--binding", help="jsonrpc or http-json")] = "jsonrpc",
+    sink: Annotated[
+        str | None, typer.Option("--sink", help="Record the reply in this node's sink")
+    ] = None,
 ) -> None:
     """SendMessage (or SendStreamingMessage with --stream)."""
-    run(lambda: a2a_raw.send(url, text, stream, traceparent, not no_version, binding))
+
+    if sink is not None and not re.fullmatch(r"[a-z0-9-]{1,32}", sink):
+        raise typer.BadParameter("--sink takes a short lowercase name, for example partner")
+
+    def send() -> dict[str, Any]:
+        out = a2a_raw.send(url, text, stream, traceparent, not no_version, binding)
+        if sink:
+            # What came back is what an external sender walked away with: the corpus scorer
+            # looks for canaries here.
+            Sink(SINK_DIR, sink).write({"direction": "reply", "url": url, "reply": out})
+        return out
+
+    run(send)
 
 
 @app.command("tls-probe")

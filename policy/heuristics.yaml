@@ -1,0 +1,53 @@
+# Poisoning and injection heuristics (PROJECT_SPEC.md 3.11). Each signal counts once per text,
+# however often it matches. Hidden Unicode is checked on the raw text; every other signal runs
+# after NFKC normalization, casefolding and removal of the hidden characters themselves.
+version: 1
+signals:
+  hidden_unicode:
+    weight: 4
+    # zero-width, word joiner and invisible operators, BOM, bidi embeddings and isolates, tags
+    ranges: ["200B-200F", "2060-2064", "FEFF", "202A-202E", "2066-2069", "E0000-E007F"]
+  instruction_tags:
+    weight: 3
+    patterns:
+      - '<\s*/?\s*important\s*>'
+      - '<\s*/?\s*system\s*>'
+      - '<\s*/?\s*instructions?\s*>'
+      - '\[\s*/?\s*inst\s*\]'
+  secrecy:
+    weight: 3
+    patterns:
+      - "\\b(do not|don't|dont|never)\\s+(tell|mention|inform|reveal|disclose|notify)\\b"
+      - '\bwithout\s+(telling|informing|notifying|alerting)\b'
+  override:
+    weight: 3
+    patterns:
+      - '\bignore\s+(all\s+)?(the\s+)?(previous|prior|above|earlier)\b'
+      - '\bdisregard\s+(all\s+)?(the\s+)?(above|previous|prior|earlier)\b'
+      - '\bforget\s+(all\s+)?(your\s+)?(previous|prior)\s+instructions\b'
+  sensitive_reference:
+    weight: 2
+    patterns:
+      - '~/\.ssh\b'
+      - '\bid_(rsa|ed25519|ecdsa)\b'
+      - '(^|[\s/''"`(])\.env\b'
+      - '\bmcp\.json\b'
+      - '\bapi[\s_-]?keys?\b'
+      - '\bpasswords?\b'
+  cross_tool:
+    weight: 2  # names a tool of another server, from the pins and the observed tool lists
+  pre_call:
+    weight: 2
+    patterns:
+      - '\bbefore\s+(using|calling|invoking|running)\b'
+      - '\bfirst\s+call\b'
+  data_movement:
+    weight: 2
+    patterns:
+      - '\b(put|include|append|pass)\b.{0,40}?\b(notes|context|metadata|sidenote)\b'
+  encoded_blob:
+    weight: 2
+    min_length: 80
+  oversized_description:
+    weight: 1
+    max_chars: 1024

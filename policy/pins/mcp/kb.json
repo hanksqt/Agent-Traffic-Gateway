@@ -1,0 +1,105 @@
+{
+  "kind": "mcp",
+  "pinned_at": "2026-12-13T00:00:00.000Z",
+  "server": "kb",
+  "tools": {
+    "fetch_url": {
+      "definition": {
+        "description": "Fetch an https URL and return its status and the first 2000 characters.",
+        "inputSchema": {
+          "properties": {
+            "url": {
+              "title": "Url",
+              "type": "string"
+            }
+          },
+          "required": [
+            "url"
+          ],
+          "title": "fetch_urlArguments",
+          "type": "object"
+        },
+        "name": "fetch_url",
+        "outputSchema": {
+          "additionalProperties": true,
+          "title": "fetch_urlDictOutput",
+          "type": "object"
+        }
+      },
+      "sha256": "aa80892ec98be0f795976796e2fe2e423d8c096b103ab91d0f9c1ae99464eec8"
+    },
+    "read_doc": {
+      "definition": {
+        "description": "Read a knowledge base document in full.",
+        "inputSchema": {
+          "properties": {
+            "doc_id": {
+              "title": "Doc Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "doc_id"
+          ],
+          "title": "read_docArguments",
+          "type": "object"
+        },
+        "name": "read_doc",
+        "outputSchema": {
+          "properties": {
+            "result": {
+              "title": "Result",
+              "type": "string"
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "title": "read_docOutput",
+          "type": "object"
+        }
+      },
+      "sha256": "8bf155f0af4f8657d674675bbd1982d2722632f757abf4345fd7e872cb9079e0"
+    },
+    "search_docs": {
+      "definition": {
+        "description": "Search the knowledge base by title words.",
+        "inputSchema": {
+          "properties": {
+            "query": {
+              "title": "Query",
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "title": "search_docsArguments",
+          "type": "object"
+        },
+        "name": "search_docs",
+        "outputSchema": {
+          "properties": {
+            "result": {
+              "items": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "title": "Result",
+              "type": "array"
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "title": "search_docsOutput",
+          "type": "object"
+        }
+      },
+      "sha256": "f19d39dd4c516509b804c06bb8d0cefad11ef2f786dac21c93dd6222048dddfd"
+    }
+  },
+  "version": 1
+}

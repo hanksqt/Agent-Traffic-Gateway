@@ -68,10 +68,18 @@ def send(
     extra_headers: dict[str, str] | None = None,
     legacy_initialize: bool = False,
     body_file: Path | None = None,
+    raw_body: str | None = None,
 ) -> dict[str, Any]:
+    """raw_body or body_file replace the body verbatim (malformed on purpose, for example); the
+    headers stay those of `method`."""
     headers, body = build(method, name, arguments, legacy_initialize)
     headers.update(extra_headers or {})
-    content = body_file.read_bytes() if body_file else json.dumps(body).encode()
+    if raw_body is not None and body_file is not None:
+        raise ValueError("give --raw-body or --body-file, not both")
+    if raw_body is not None:
+        content = raw_body.encode()
+    else:
+        content = body_file.read_bytes() if body_file else json.dumps(body).encode()
     with httpx.Client(timeout=TIMEOUT) as client:
         resp = client.post(url, headers=headers, content=content)
     ctype = resp.headers.get("content-type", "")

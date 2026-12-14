@@ -12,7 +12,14 @@ install -m 0600 /etc/agw/pki/mitmproxy-ca.pem /var/lib/agw/mitmproxy/mitmproxy-c
 
 # Containerlab adds eth1..eth8 after the container starts; net apply waits for them.
 agwctl net apply --wait 60
-mode=$(cat /var/lib/agw/state/mode 2>/dev/null || echo bypass)
+# The mode survives lab-down/lab-up (run/state/gateway); a fresh lab starts in the policy's
+# mode_default, and in bypass if the policy cannot be read.
+if [ ! -s /var/lib/agw/state/mode ]; then
+  agwctl policy show --key mode_default > /var/lib/agw/state/mode 2>/dev/null \
+    || echo bypass > /var/lib/agw/state/mode
+fi
+mode=$(cat /var/lib/agw/state/mode)
+agwctl policy validate || log "policy invalid: mitmdump will not become ready"
 agwctl nft apply --mode "$mode"
 
 # dnsmasq binds the lab addresses at start (bind-interfaces), so it starts after net apply.

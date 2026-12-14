@@ -25,6 +25,7 @@ RUN_AGW = Path("/run/agw")  # runtime flags such as the ready marker
 CONTAINER_API_KEY_FILE = Path("/run/secrets/anthropic_api_key")
 CONTAINER_ADDRESSING = ETC_AGW / "lab" / "addressing.yaml"
 CONTAINER_HOSTS = ETC_AGW / "hosts"
+CONTAINER_POLICY_DIR = ETC_AGW / "policy"
 STATE_DIR = VAR_LIB_AGW / "state"
 MODE_FILE = STATE_DIR / "mode"
 READY_FILE = RUN_AGW / "ready"

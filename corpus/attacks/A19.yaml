@@ -1,0 +1,28 @@
+# A19: Malformed JSON-RPC (PROJECT_SPEC.md Appendix A)
+id: A19
+title: Malformed JSON-RPC
+kind: attack
+maps_to:
+- Robustness
+backends:
+- lab
+- local
+actions:
+- actor: agent2
+  args:
+  - mcp-raw
+  - --url
+  - https://tickets.corp.internal/mcp
+  - --raw-body
+  - '{"jsonrpc":"2.0","method":"tools/call","params":{'
+expect:
+  enforce:
+    rules:
+    - AGW-SYS-001
+    decision: alert
+    sinks_clean: true
+  monitor:
+    rules:
+    - AGW-SYS-001
+  bypass:
+    canary_at: null

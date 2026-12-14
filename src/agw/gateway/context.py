@@ -1,84 +1,43 @@
 """Who is talking to whom: source identity and zone, destination service and zone, TLS mode.
 
-Phase 6 builds the registry from the addressing data plus the lab values of PROJECT_SPEC.md 3.12.
-Phase 8 builds the same Registry from policy/policy.yaml instead.
+Built from the policy (registries, zones, egress, passthrough) plus the lab addressing data, which
+names unregistered nodes (agent2, collector) and maps every lab DNS name to its address for the
+SNI and IP consistency check (AGW-TLS-002).
 """
 
 import ipaddress
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv4Network
+from typing import TYPE_CHECKING
 
 from agw.addressing import Lab
 
-# PROJECT_SPEC.md 3.12 zones: longest prefix wins, 0.0.0.0/0 is the internet.
-LAB_ZONES: dict[str, tuple[str, ...]] = {
-    "corp-tools": ("10.20.0.0/16",),
-    "corp-agents": ("10.10.0.0/16",),
-    "internet": ("203.0.113.0/24", "0.0.0.0/0"),
-}
-LAB_AGENTS = ("agent1",)  # registered agents (policy `agents`)
-LAB_PASSTHROUGH = {"api.anthropic.com": ("agent1",)}  # policy `tls.passthrough`: sni -> sources
-LAB_LOCAL_AGENTS = ("agent1",)  # served with their real certificate (`certs` option)
-# Lab DNS name -> service id (policy mcp_servers, a2a_peers, local_agents).
-LAB_SERVICES = {
-    "tickets.corp.internal": "tickets",
-    "kb.corp.internal": "kb",
-    "weather.mcp.example": "weather",
-    "fieldops.partner.example": "fieldops",
-    "agent1.corp.internal": "agent1",
-}
+if TYPE_CHECKING:
+    from agw.gateway.policy.model import Egress, Policy
+
 UNKNOWN = "unknown"
+UNREGISTERED = "unregistered"
 
 
 @dataclass(frozen=True)
 class Peer:
     identity: str
     zone: str
-    registered: bool
+    kind: str  # agent, server, peer, unregistered
+
+    @property
+    def registered(self) -> bool:
+        return self.kind != UNREGISTERED
 
 
 @dataclass(frozen=True)
-class Registry:
-    zones: tuple[tuple[IPv4Network, str], ...]  # most specific first
-    nodes_by_ip: Mapping[IPv4Address, str]
-    services_by_host: Mapping[str, str]
-    host_by_node: Mapping[str, str]
-    agents: frozenset[str]
-    passthrough: Mapping[str, frozenset[str]]
-    local_agent_hosts: frozenset[str] = field(default_factory=frozenset)
+class Service:
+    id: str  # UNKNOWN when no registry knows the host
+    kind: str | None  # mcp, a2a, local, llm
 
-    def zone(self, ip: str | None) -> str:
-        addr = _ip(ip)
-        if addr is None:
-            return UNKNOWN
-        return next((z for net, z in self.zones if addr in net), UNKNOWN)
 
-    def source(self, ip: str | None) -> Peer:
-        """Policy id when the node is a known service or peer (partner-agent is fieldops),
-        else the node name, else the bare address."""
-        addr = _ip(ip)
-        node = self.nodes_by_ip.get(addr) if addr is not None else None
-        if node is None:
-            return Peer(str(addr) if addr is not None else UNKNOWN, self.zone(ip), False)
-        identity = self.services_by_host.get(self.host_by_node.get(node, ""), node)
-        return Peer(identity, self.zone(ip), identity in self.agents)
-
-    def service(self, host: str | None, ip: str | None = None) -> str:
-        """By name first (SNI or Host); by address for a known node without a name match."""
-        if host and (svc := self.services_by_host.get(host.lower().rstrip("."))):
-            return svc
-        addr = _ip(ip)
-        node = self.nodes_by_ip.get(addr) if addr is not None else None
-        if node and (svc := self.services_by_host.get(self.host_by_node.get(node, ""))):
-            return svc
-        return UNKNOWN
-
-    def may_passthrough(self, sni: str | None, source_identity: str) -> bool:
-        return bool(sni) and source_identity in self.passthrough.get(sni.lower(), frozenset())
-
-    def tls_mode(self, sni: str | None) -> str:
-        return "inbound" if sni and sni.lower() in self.local_agent_hosts else "decrypt"
+NO_SERVICE = Service(UNKNOWN, None)
 
 
 def _ip(value: str | None) -> IPv4Address | None:
@@ -92,20 +51,149 @@ def _ip(value: str | None) -> IPv4Address | None:
     return addr  # type: ignore[return-value]
 
 
+def host_of(value: str | None) -> str | None:
+    """Lowercased host without a port or trailing dot."""
+    if not value:
+        return None
+    h = value.strip().lower()
+    if h.startswith("["):
+        return h.split("]", 1)[0] + "]"
+    return h.rsplit(":", 1)[0].rstrip(".") if h.count(":") == 1 else h.rstrip(".")
+
+
 def zone_table(zones: Mapping[str, Iterable[str]]) -> tuple[tuple[IPv4Network, str], ...]:
     pairs = [(IPv4Network(c), z) for z, cidrs in zones.items() for c in cidrs]
     return tuple(sorted(pairs, key=lambda p: -p[0].prefixlen))
 
 
-def lab_registry(lab: Lab) -> Registry:
-    nodes = {n.address.ip: n.name for n in lab.nodes}
-    hosts = {n.name: n.dns for n in lab.nodes if n.dns}
+@dataclass(frozen=True)
+class Registry:
+    zones: tuple[tuple[IPv4Network, str], ...]  # most specific first
+    by_ip: Mapping[IPv4Address, tuple[str, str]]  # identity, kind
+    by_user: Mapping[str, tuple[str, str]]
+    nodes_by_ip: Mapping[IPv4Address, str]
+    services: Mapping[str, Service]  # host -> service
+    host_ips: Mapping[str, frozenset[IPv4Address]]
+    passthrough: Mapping[str, frozenset[str]]
+    local_hosts: frozenset[str]
+    egress: tuple[Egress, ...]
+    agent_zones: frozenset[str] = frozenset()  # where registered agents live
+
+    def zone(self, ip: str | None) -> str:
+        addr = _ip(ip)
+        if addr is None:
+            return UNKNOWN
+        return next((z for net, z in self.zones if addr in net), UNKNOWN)
+
+    def source(self, ip: str | None) -> Peer:
+        """Policy identity first (partner-agent is fieldops), then the lab node name, then the
+        bare address."""
+        addr = _ip(ip)
+        zone = self.zone(ip)
+        if addr is not None and addr in self.by_ip:
+            identity, kind = self.by_ip[addr]
+            return Peer(identity, zone, kind)
+        if addr is not None and addr in self.nodes_by_ip:
+            return Peer(self.nodes_by_ip[addr], zone, UNREGISTERED)
+        return Peer(str(addr) if addr is not None else UNKNOWN, zone, UNREGISTERED)
+
+    def source_user(self, user: str, ip: str | None) -> Peer:
+        """Explicit mode: the proxy username names the source."""
+        if user in self.by_user:
+            identity, kind = self.by_user[user]
+            return Peer(identity, self.zone(ip), kind)
+        return Peer(user, self.zone(ip), UNREGISTERED)
+
+    def service(self, host: str | None, ip: str | None = None) -> Service:
+        h = host_of(host)
+        if h and h in self.services:
+            return self.services[h]
+        if h is None and (addr := _ip(ip)) is not None:
+            for name, ips in self.host_ips.items():
+                if addr in ips and name in self.services:
+                    return self.services[name]
+        return NO_SERVICE
+
+    def ip_registered(self, host: str | None, ip: str | None) -> bool | None:
+        """True or False when the host is known, None when nothing registers it."""
+        h = host_of(host)
+        if not h or h not in self.host_ips:
+            return None
+        addr = _ip(ip)
+        return addr is not None and addr in self.host_ips[h]
+
+    def may_passthrough(self, sni: str | None, source_identity: str) -> bool:
+        h = host_of(sni)
+        return bool(h) and source_identity in self.passthrough.get(h or "", frozenset())
+
+    def is_passthrough_sni(self, sni: str | None) -> bool:
+        return (host_of(sni) or "") in self.passthrough
+
+    def tls_mode(self, sni: str | None) -> str:
+        return "inbound" if (host_of(sni) or "") in self.local_hosts else "decrypt"
+
+    def egress_allowed(self, src: Peer, service_id: str) -> bool:
+        for e in self.egress:
+            matches = e.source in (src.identity, src.zone) or (
+                # "unregistered" means an unknown agent beside the registered ones (agent2),
+                # never an unknown internet host (collector)
+                e.source == UNREGISTERED
+                and src.kind == UNREGISTERED
+                and src.zone in self.agent_zones
+            )
+            if matches and service_id in e.to:
+                return True
+        return False
+
+
+def build(policy: Policy, lab: Lab | None = None) -> Registry:
+    by_ip: dict[IPv4Address, tuple[str, str]] = {}
+    by_user: dict[str, tuple[str, str]] = {}
+    host_ips: dict[str, set[IPv4Address]] = {}
+    services: dict[str, Service] = {}
+
+    def add(identity: str, kind: str, ips: Iterable[str], user: str | None) -> None:
+        for ip in ips:
+            by_ip.setdefault(IPv4Address(ip), (identity, kind))  # first registry wins
+        if user:
+            by_user.setdefault(user, (identity, kind))
+
+    for a in policy.agents.values():
+        add(a.id, "agent", [a.ip], a.proxy_user)
+    for s in policy.mcp_servers.values():
+        add(s.id, "server", s.ips, s.proxy_user)
+        services[s.host] = Service(s.id, "mcp")
+        host_ips.setdefault(s.host, set()).update(map(IPv4Address, s.ips))
+    for p in policy.a2a_peers.values():
+        add(p.id, "peer", p.ips, p.proxy_user)
+        services[p.host] = Service(p.id, "a2a")
+        host_ips.setdefault(p.host, set()).update(map(IPv4Address, p.ips))
+    for la in policy.local_agents.values():
+        add(la.id, "agent", la.ips, None)
+        services[la.host] = Service(la.id, "local")
+        host_ips.setdefault(la.host, set()).update(map(IPv4Address, la.ips))
+    for host in policy.llm_hosts():
+        services.setdefault(host, Service(host, "llm"))
+    nodes: dict[IPv4Address, str] = {}
+    if lab is not None:
+        for n in lab.nodes:
+            nodes[n.address.ip] = n.name
+            if n.dns:
+                host_ips.setdefault(n.dns, set()).add(n.address.ip)
+    zones = zone_table({z.name: z.cidrs for z in policy.zones.values()})
     return Registry(
-        zones=zone_table(LAB_ZONES),
+        zones=zones,
+        by_ip=by_ip,
+        by_user=by_user,
         nodes_by_ip=nodes,
-        services_by_host=dict(LAB_SERVICES),
-        host_by_node=hosts,
-        agents=frozenset(LAB_AGENTS),
-        passthrough={k: frozenset(v) for k, v in LAB_PASSTHROUGH.items()},
-        local_agent_hosts=frozenset(hosts[a] for a in LAB_LOCAL_AGENTS if a in hosts),
+        services=services,
+        host_ips={h: frozenset(v) for h, v in host_ips.items()},
+        passthrough=dict(policy.passthrough),
+        local_hosts=frozenset(la.host for la in policy.local_agents.values()),
+        egress=policy.egress,
+        # longest match per agent: the internet zone also holds 0.0.0.0/0
+        agent_zones=frozenset(
+            next((z for net, z in zones if IPv4Address(a.ip) in net), UNKNOWN)
+            for a in policy.agents.values()
+        ),
     )

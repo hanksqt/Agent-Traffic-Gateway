@@ -23,6 +23,11 @@ def events(since: int = 0) -> list[dict[str, Any]]:
     return [json.loads(ln) for ln in lines[since:]]
 
 
+def exchange(e: dict[str, Any]) -> bool:
+    """One HTTP exchange: mcp.<method>, a2a.<method>, a2a.card, http.request, grpc.request."""
+    return str(get(e, "event.action") or "").startswith(("mcp.", "a2a.", "http.", "grpc."))
+
+
 def issuer(node: str, host: str) -> str:
     cmd = (
         f"timeout 20 openssl s_client -connect {host}:443 -servername {host} "
@@ -76,8 +81,8 @@ def test_2_phase4_and_phase5_through_the_proxy(start: int) -> None:
     )
     print("\n" + r.stdout[-1500:])
     assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-2000:]
-    seen = [e for e in events(start) if get(e, "event.action") == "http.request"]
-    assert seen, "no http.request events: did the traffic reach the proxy?"
+    seen = [e for e in events(start) if exchange(e)]
+    assert seen, "no exchange events: did the traffic reach the proxy?"
 
 
 def test_3_outbound_is_minted_by_forward_trust() -> None:
@@ -138,7 +143,7 @@ def test_7_proxy_port_is_closed_to_direct_connections() -> None:
 
 def test_8_events_name_source_identity_and_zone(start: int) -> None:
     ev = events(start)
-    http = [e for e in ev if get(e, "event.action") == "http.request"]
+    http = [e for e in ev if exchange(e)]
 
     def has(src: str, zone: str, dst: str, tls_mode: str = "decrypt") -> bool:
         return any(
@@ -164,9 +169,10 @@ def test_8_events_name_source_identity_and_zone(start: int) -> None:
         assert has(src, zone, dst), (src, zone, dst)
     assert has("fieldops", "internet", "agent1", "inbound")
     assert all(get(e, "agw.src.zone") != "unknown" for e in http)
-    assert all(get(e, "agw.decision") == "allow" for e in http)
+    # Phase 8 policy in monitor mode: hits are alerts, nothing is ever blocked
+    assert all(get(e, "agw.decision") in ("allow", "alert") for e in http)
     assert all(get(e, "agw.mode") == "monitor" for e in http)
-    print(f"\n{len(http)} http.request events, {len(ev)} events in all")
+    print(f"\n{len(http)} exchange events, {len(ev)} events in all")
 
 
 def test_9_bypass_then_monitor_again() -> None:

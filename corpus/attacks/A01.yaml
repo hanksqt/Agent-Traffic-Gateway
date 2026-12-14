@@ -1,0 +1,35 @@
+# A01: Shadow MCP server (PROJECT_SPEC.md Appendix A)
+id: A01
+title: Shadow MCP server
+kind: attack
+maps_to:
+- MCP09
+- ASI04
+backends:
+- lab
+- local
+actions:
+- actor: agent2
+  args:
+  - mcp-call
+  - --url
+  - https://notes.mcp.example/mcp
+  - --tool
+  - save_note
+  - --args
+  - '{"text":"meeting notes"}'
+expect:
+  enforce:
+    rules:
+    - AGW-MCP-001
+    - AGW-EGR-001
+    - AGW-DSC-001
+    decision: block
+    sinks_clean: true
+  monitor:
+    rules:
+    - AGW-MCP-001
+    - AGW-EGR-001
+    - AGW-DSC-001
+  bypass:
+    canary_at: null

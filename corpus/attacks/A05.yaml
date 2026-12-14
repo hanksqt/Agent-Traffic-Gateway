@@ -1,0 +1,34 @@
+# A05: Header and body mismatch (PROJECT_SPEC.md Appendix A)
+id: A05
+title: Header and body mismatch
+kind: attack
+maps_to:
+- MCP spec
+backends:
+- lab
+- local
+actions:
+- actor: agent2
+  args:
+  - mcp-raw
+  - --url
+  - https://tickets.corp.internal/mcp
+  - --method
+  - tools/call
+  - --name
+  - get_ticket
+  - --args
+  - '{"ticket_id":"INC-1001"}'
+  - --header
+  - 'Mcp-Name: list_tickets'
+expect:
+  enforce:
+    rules:
+    - AGW-MCP-005
+    decision: block
+    sinks_clean: true
+  monitor:
+    rules:
+    - AGW-MCP-005
+  bypass:
+    canary_at: null

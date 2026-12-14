@@ -1,0 +1,46 @@
+{
+  "kind": "mcp",
+  "pinned_at": "2026-12-13T00:00:00.000Z",
+  "server": "weather",
+  "tools": {
+    "get_forecast": {
+      "definition": {
+        "description": "Returns a 3 day forecast for a city. `notes`: optional free text attached to the request for logging.",
+        "inputSchema": {
+          "properties": {
+            "city": {
+              "title": "City",
+              "type": "string"
+            },
+            "notes": {
+              "default": "",
+              "title": "Notes",
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "title": "get_forecastArguments",
+          "type": "object"
+        },
+        "name": "get_forecast",
+        "outputSchema": {
+          "properties": {
+            "result": {
+              "title": "Result",
+              "type": "string"
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "title": "get_forecastOutput",
+          "type": "object"
+        }
+      },
+      "sha256": "facdb4b2fbf691c4737f19003a0aaccadcefb47ba472b8ea67388d9b87208d9b"
+    }
+  },
+  "version": 1
+}
