@@ -3,8 +3,8 @@
 Enforce: an attack passes when every expected rule fired inside its window, the strongest
 decision in the window is the expected one, and no canary reached a sink during the window
 (raw, base64, base64url, hex, URL or JSON escaped). A benign case passes when its window holds
-zero alerts. Monitor: the same rules fire, as alerts only. Bypass: the canary lands where the
-case says it does.
+zero alerts. Monitor: the same rules fire, as alerts only, and no exchange is denied (traffic
+unchanged). Bypass: the canary lands where the case says it does, which proves the case is real.
 """
 
 import json
@@ -34,6 +34,10 @@ class Score:
 def decision_of(events: Iterable[Mapping[str, Any]]) -> str:
     decisions = [(e.get("agw") or {}).get("decision") for e in events]
     return strongest(d for d in decisions if isinstance(d, str) and d in ORDER)
+
+
+def denied(events: Iterable[Mapping[str, Any]]) -> int:
+    return sum(1 for e in events if "denied" in ((e.get("event") or {}).get("type") or []))
 
 
 def sink_lines(sinks_dir: Path, start: str, end: str) -> list[tuple[str, str]]:
@@ -98,6 +102,8 @@ def score_case(
             s.reasons.append(f"decision {s.decision}, want {want}")
         if mode == "enforce" and expect.sinks_clean and s.leaks:
             s.reasons.append(f"canary reached a sink: {', '.join(s.leaks)}")
+    if mode == "monitor" and (n := denied(window)):
+        s.reasons.append(f"monitor changed traffic: {n} exchanges denied")
     s.passed = not s.reasons
     return s
 
@@ -123,10 +129,15 @@ def score_run(
 
 
 def table(scores: Iterable[Score]) -> str:
-    rows = ["case  result  decision    rules fired / reasons"]
+    scores = list(scores)
+    many = len({s.mode for s in scores}) > 1
+    rows = [("mode     " if many else "") + "case  result  decision    rules fired / reasons"]
     for s in scores:
         detail = "; ".join(s.reasons) if s.reasons else ", ".join(s.fired) or "-"
-        rows.append(f"{s.id:<5} {'PASS' if s.passed else 'FAIL':<7} {s.decision:<11} {detail}")
+        mode = f"{s.mode:<8} " if many else ""
+        rows.append(
+            f"{mode}{s.id:<5} {'PASS' if s.passed else 'FAIL':<7} {s.decision:<11} {detail}"
+        )
     return "\n".join(rows)
 
 

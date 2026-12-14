@@ -201,3 +201,18 @@ def test_read_events_window_and_rotation(tmp_path: Path) -> None:
     )
     got = runner.read_events(tmp_path, "2026-01-01T00:00:01.500Z", "2026-01-01T00:00:03.000Z")
     assert [e["@timestamp"][-7:-1] for e in got] == ["02.000", "03.000"]
+
+
+def test_mode_all_runs_each_mode_and_writes_results_json(tmp_path: Path) -> None:
+    cases = model.load(CORPUS_DIR)
+    be = FakeBackend(tmp_path, [])
+    lines: list[str] = []
+    run_dir = runner.run([cases["B01"]], be, "all", "scripted", {}, tmp_path / "out", lines.append)
+    recs = json.loads((run_dir / "results.json").read_text())
+    assert [r["mode"] for r in recs] == list(runner.ALL) and run_dir.name.endswith("-all")
+    assert json.loads((run_dir / "run.json").read_text())["modes"] == list(runner.ALL)
+    assert [c for c in be.calls if c.startswith("mode")] == [f"mode {m}" for m in runner.ALL]
+    assert lines[0].startswith("[enforce] B01")
+    scores = scorer.score_run(run_dir, cases, be.events_dir, be.sinks_dir, {})
+    assert [s.passed for s in scores] == [True, True, True]
+    assert "monitor  B01" in scorer.table(scores)

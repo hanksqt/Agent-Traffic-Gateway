@@ -13,3 +13,4 @@
 - Phase 8: policy (schema, loader, overlays, reload), 18 rules, pins and heuristics, DLP detectors, enforcement in the addon (block, tool error, list filtering, quarantine, card and A2A redaction), `agwctl policy|reload|pin|pins|state|overlay`, `agw-corpus` runner and scorer with 16 attacks and 5 benign cases.
 - Phase 9: correlation (traceparent, boundary stamping, trace origins, tasks), taint and AGW-DLP-002, AGW-FLOW-001, the SSE inspector, incidents (`incidents.jsonl`, `agwctl incidents list|show`), corpus A10 to A12, B03, B04.
 - Phase 10: discovery inventory (agents, MCP servers, A2A peers, LLM endpoints, DNS-only names) saved every 10 s, `agwctl inventory`.
+- Phase 11: `agw-corpus run --mode all` and monitor traffic check, model study classifier, `agw-actor bench` and `agw-bench`, `agw-report build` (docs/results.md and run/report/index.html).

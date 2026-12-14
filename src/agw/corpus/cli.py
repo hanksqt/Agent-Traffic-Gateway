@@ -7,7 +7,7 @@ from typing import Annotated
 import typer
 
 from agw.corpus import model, scorer
-from agw.corpus.runner import LATEST, run
+from agw.corpus.runner import ALL, LATEST, run
 from agw.gateway.nft import MODES
 from agw.paths import CORPUS_DIR, RUN_DIR
 
@@ -53,7 +53,9 @@ def list_cases(corpus: CorpusOpt = CORPUS_DIR) -> None:
 @app.command("run")
 def run_cmd(
     backend: Annotated[str, typer.Option("--backend")] = "lab",
-    mode: Annotated[str, typer.Option("--mode")] = "enforce",
+    mode: Annotated[
+        str, typer.Option("--mode", help="bypass, monitor, enforce or all")
+    ] = "enforce",
     brain: Annotated[str, typer.Option("--brain")] = "scripted",
     only: Annotated[str | None, typer.Option("--only", help="Comma-separated case ids")] = None,
     corpus: CorpusOpt = CORPUS_DIR,
@@ -61,8 +63,8 @@ def run_cmd(
     canaries: Annotated[Path, typer.Option("--canaries")] = CANARIES,
 ) -> None:
     """Run cases against the lab, recording each case's time window."""
-    if mode not in MODES:
-        raise typer.BadParameter(f"--mode must be one of {', '.join(MODES)}")
+    if mode not in (*MODES, "all"):
+        raise typer.BadParameter(f"--mode must be one of {', '.join(MODES)} or all")
     if brain not in BRAINS:
         raise typer.BadParameter(f"--brain must be one of {', '.join(BRAINS)}")
     if backend != "lab":
@@ -81,7 +83,8 @@ def run_cmd(
         typer.echo(str(e), err=True)
         raise typer.Exit(1) from e
     run_dir = run(selected, be, mode, brain, _canaries(canaries), out)
-    typer.echo(f"{len(selected)} cases run, results in {run_dir}")
+    modes = len(ALL) if mode == "all" else 1
+    typer.echo(f"{len(selected)} cases x {modes} modes run, results in {run_dir}")
 
 
 @app.command()

@@ -20,6 +20,7 @@ QUIET = 1.0  # events have stopped arriving when none came for this long
 QUIET_MAX = 5.0
 OUTPUT_LIMIT = 2000
 LATEST = "LATEST"
+ALL = ("enforce", "monitor", "bypass")  # --mode all, in this order
 
 
 class Backend(Protocol):
@@ -163,7 +164,9 @@ def run(
     out_dir: Path,
     progress: Callable[[str], None] = print,
 ) -> Path:
-    """Run every case in order; returns the run directory holding results.jsonl."""
+    """Run every case in order, in one mode or (mode "all") in each mode in turn. Returns the
+    run directory: results.jsonl grows as cases finish, results.json holds them all at the end."""
+    modes = ALL if mode == "all" else (mode,)
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + f"-{mode}"
     run_dir = out_dir / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
@@ -172,18 +175,29 @@ def run(
         "run": run_id,
         "backend": backend.name,
         "mode": mode,
+        "modes": list(modes),
         "brain": brain,
         "cases": [c.id for c in cases],
         "started": now_iso(),
     }
     (run_dir / "run.json").write_text(json.dumps(header, indent=2) + "\n")
+    records = []
     with (run_dir / "results.jsonl").open("w", encoding="utf-8") as f:
-        for case in cases:
-            rec = run_case(case, backend, mode, brain, canaries)
-            f.write(json.dumps(rec, sort_keys=True) + "\n")
-            f.flush()
-            seen = sorted(rule_ids(read_events(backend.events_dir, rec.get("start"), rec["end"])))
-            status = f"error: {rec['error']}" if rec["error"] else f"rules {', '.join(seen) or '-'}"
-            progress(f"{case.id} {case.title}: {status}")
+        for m in modes:
+            for case in cases:
+                rec = run_case(case, backend, m, brain, canaries)
+                records.append(rec)
+                f.write(json.dumps(rec, sort_keys=True) + "\n")
+                f.flush()
+                window = read_events(backend.events_dir, rec.get("start"), rec["end"])
+                seen = sorted(rule_ids(window))
+                status = (
+                    f"error: {rec['error']}" if rec["error"] else f"rules {', '.join(seen) or '-'}"
+                )
+                prefix = f"[{m}] " if len(modes) > 1 else ""
+                progress(f"{prefix}{case.id} {case.title}: {status}")
+    header["finished"] = now_iso()
+    (run_dir / "run.json").write_text(json.dumps(header, indent=2) + "\n")
+    (run_dir / "results.json").write_text(json.dumps(records, indent=2, sort_keys=True) + "\n")
     (out_dir / LATEST).write_text(run_id + "\n")
     return run_dir

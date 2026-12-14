@@ -5,7 +5,7 @@ SHELL := /bin/bash
 
 .PHONY: help preflight sync lint test pki images lab-up lab-down lab-status ci \
 	mode events corpus check-p0 check-p1 check-p2 check-p3 check-p4 check-p5 check-p6 check-p7 \
-	check-p8 check-p9 check-p10
+	check-p8 check-p9 check-p10 check-p11
 
 help:
 	@grep -E '^[a-z0-9-]+:' Makefile | cut -d: -f1 | sort | tr '\n' ' '; echo
@@ -133,3 +133,14 @@ check-p10:
 	uv run pytest tests/unit/test_inventory.py
 	uv run pytest -m lab tests/lab/test_p10_discovery.py -s
 	@echo "check-p10: PASS"
+
+check-p11:
+	uv run pytest tests/unit/test_bench.py tests/unit/test_report.py tests/unit/test_corpus.py
+	uv run agw-corpus run --backend lab --mode all --brain scripted
+	uv run agw-corpus score --require-all
+	uv run agw-bench run --quick
+	uv run agw-report build
+	@rows=$$(tail -n +2 "run/bench/$$(cat run/bench/LATEST)" | wc -l); \
+	  test "$$rows" -eq 6 || { echo "bench CSV has $$rows rows, want 6"; exit 1; }
+	@test -s run/report/index.html || { echo "run/report/index.html missing"; exit 1; }
+	@echo "check-p11: PASS"

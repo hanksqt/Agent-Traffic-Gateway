@@ -4,6 +4,11 @@ A network gateway that decrypts, inspects, correlates and polices AI agent traff
 
 **Status: work in progress.** The build follows the phases in [PROJECT_SPEC.md](PROJECT_SPEC.md).
 
+## Results
+
+Detection, false positives, latency and versions: [docs/results.md](docs/results.md), built by
+`agw-report build`.
+
 ## Known limit: paraphrase beats exact-match DLP
 
 AGW-DLP-002 (tainted data egress) matches what a confidential tool result gave an agent: its

@@ -9,7 +9,7 @@ from typing import Annotated, Any
 
 import typer
 
-from agw.actors import a2a_raw, mcp_raw, mcp_sdk, tls_probe
+from agw.actors import a2a_raw, bench, mcp_raw, mcp_sdk, tls_probe
 from agw.actors.common import emit, parse_headers
 from agw.paths import VAR_LIB_AGW
 from agw.services.common import Sink
@@ -129,3 +129,16 @@ def tls_probe_cmd(
 ) -> None:
     """A curl TLS probe with full verification."""
     run(lambda: tls_probe.probe(url, connect_ip, host_header, cacert))
+
+
+@app.command("bench")
+def bench_cmd(
+    url: Url,
+    tool: Annotated[str, typer.Option("--tool")],
+    args: Annotated[str, typer.Option("--args", help="JSON object")] = "{}",
+    n: Annotated[int, typer.Option("--n")] = 200,
+    warmup: Annotated[int, typer.Option("--warmup")] = 20,
+    conn: Annotated[str, typer.Option("--conn", help="reuse or new")] = "reuse",
+) -> None:
+    """tools/call latency: p50, p95, p99 and mean in milliseconds."""
+    run(lambda: bench.bench(url, tool, _json_arg(args), n, warmup, conn))
