@@ -34,42 +34,44 @@ client to the server; a response body moves from the server to the client.
 ## Topology
 
 ```mermaid
-flowchart LR
-    subgraph AGENTS["corp-agents (trust 80)"]
-        agent1["agent1<br/>10.10.1.2/30"]
-        agent2["agent2<br/>10.10.2.2/30"]
+flowchart TB
+    subgraph AGENTS["corp-agents, trust 80"]
+        agent1["agent1<br/>10.10.1.2"]
+        agent2["agent2<br/>10.10.2.2"]
     end
-    subgraph TOOLS["corp-tools (trust 90)"]
-        tickets["mcp-tickets<br/>10.20.1.2/30"]
-        kb["mcp-kb<br/>10.20.2.2/30"]
+    subgraph TOOLS["corp-tools, trust 90"]
+        tickets["mcp-tickets<br/>10.20.1.2"]
+        kb["mcp-kb<br/>10.20.2.2"]
     end
-    subgraph GW["agw"]
-        direction TB
-        nft["nftables, table inet agw<br/>zones, redirect 443 to 8080"]
-        mitm["mitmdump transparent@8080<br/>+ agw addon"]
-        dns["dnsmasq :53"]
-        nft --> mitm
+    agw{{"agw gateway<br/>nftables + mitmproxy"}}
+    subgraph NET["internet, trust 10"]
+        weather["mcp-weather<br/>203.0.113.2"]
+        partner["partner-agent<br/>203.0.113.6"]
+        collector["collector<br/>203.0.113.10"]
+        shadow["shadow-mcp<br/>203.0.113.14"]
     end
-    subgraph NET["internet (trust 10, TEST-NET-3)"]
-        weather["mcp-weather<br/>203.0.113.2/30"]
-        partner["partner-agent<br/>203.0.113.6/30"]
-        collector["collector<br/>203.0.113.10/30"]
-        shadow["shadow-mcp<br/>203.0.113.14/30"]
-    end
-    host["WSL2 host, Docker NAT<br/>agw-mgmt 172.20.99.0/24"]
-    anthropic(["api.anthropic.com:443<br/>TLS passthrough only"])
+    anthropic(["api.anthropic.com<br/>passthrough only"])
 
-    agent1 ---|"eth1 10.10.1.1"| GW
-    agent2 ---|"eth2 10.10.2.1"| GW
-    tickets ---|"eth3 10.20.1.1"| GW
-    kb ---|"eth4 10.20.2.1"| GW
-    GW ---|"eth5 203.0.113.1"| weather
-    GW ---|"eth6 203.0.113.5"| partner
-    GW ---|"eth7 203.0.113.9"| collector
-    GW ---|"eth8 203.0.113.13"| shadow
-    GW -.-|"eth0 172.20.99.2"| host
-    host -.-> anthropic
+    agent1 & agent2 --- agw
+    tickets & kb --- agw
+    agw --- weather & partner & collector & shadow
+    agw -...- anthropic
 ```
+
+| Node | Zone (trust) | Address | Gateway side |
+|---|---|---|---|
+| agent1 | corp-agents (80) | 10.10.1.2/30 | eth1 10.10.1.1 |
+| agent2 | corp-agents (80) | 10.10.2.2/30 | eth2 10.10.2.1 |
+| mcp-tickets | corp-tools (90) | 10.20.1.2/30 | eth3 10.20.1.1 |
+| mcp-kb | corp-tools (90) | 10.20.2.2/30 | eth4 10.20.2.1 |
+| mcp-weather | internet (10) | 203.0.113.2/30 | eth5 203.0.113.1 |
+| partner-agent | internet (10) | 203.0.113.6/30 | eth6 203.0.113.5 |
+| collector | internet (10) | 203.0.113.10/30 | eth7 203.0.113.9 |
+| shadow-mcp | internet (10) | 203.0.113.14/30 | eth8 203.0.113.13 |
+| agw | mgmt | 172.20.99.2/24 on the `agw-mgmt` bridge | eth0, the only path to the real internet |
+
+Inside the gateway, nftables (table `inet agw`) enforces the zones and redirects TCP 443 to
+`mitmdump transparent@8080`, which runs the addon. dnsmasq answers lab names on eth1 to eth8.
 
 Every lab link is a /30 point-to-point veth pair. Each node other than the gateway runs with
 `network-mode: none`, so `eth1` is its only interface and its only route is a default route

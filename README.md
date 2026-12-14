@@ -46,33 +46,28 @@ task started outside.
 ## Architecture
 
 ```mermaid
-flowchart LR
-    subgraph AGENTS["corp-agents (trust 80)"]
+flowchart TB
+    subgraph AGENTS["corp-agents, trust 80"]
         agent1["agent1<br/>10.10.1.2"]
-        agent2["agent2, unregistered<br/>10.10.2.2"]
+        agent2["agent2<br/>10.10.2.2"]
     end
-    subgraph TOOLS["corp-tools (trust 90)"]
+    subgraph TOOLS["corp-tools, trust 90"]
         tickets["mcp-tickets<br/>10.20.1.2"]
         kb["mcp-kb<br/>10.20.2.2"]
     end
-    agw{{"agw gateway<br/>nftables zones + redirect<br/>mitmproxy + agw addon<br/>dnsmasq"}}
-    subgraph NET["internet (trust 10, 203.0.113.0/24)"]
+    agw{{"agw gateway<br/>nftables + mitmproxy"}}
+    subgraph NET["internet, trust 10"]
         weather["mcp-weather<br/>203.0.113.2"]
         partner["partner-agent<br/>203.0.113.6"]
         collector["collector<br/>203.0.113.10"]
         shadow["shadow-mcp<br/>203.0.113.14"]
     end
-    anthropic(["api.anthropic.com"])
+    anthropic(["api.anthropic.com<br/>passthrough only"])
 
-    agent1 --- agw
-    agent2 --- agw
-    tickets --- agw
-    kb --- agw
-    agw --- weather
-    agw --- partner
-    agw --- collector
-    agw --- shadow
-    agw -.->|"eth0 mgmt, TLS passthrough only"| anthropic
+    agent1 & agent2 --- agw
+    tickets & kb --- agw
+    agw --- weather & partner & collector & shadow
+    agw -...- anthropic
 ```
 
 Every lab node has one interface, a /30 to the gateway, and one default route through it. There
@@ -96,10 +91,7 @@ Hooks, pipelines and both packet walks: [docs/architecture.md](docs/architecture
 
 ```mermaid
 flowchart LR
-    tls["Decrypt<br/>nftables redirect,<br/>minted or real certs"] --> parse["Parse<br/>MCP, A2A, SSE"]
-    parse --> corr["Correlate<br/>trace stamping,<br/>taint"]
-    corr --> decide["Decide<br/>18 rules,<br/>mode"]
-    decide --> out["Allow, block, withhold,<br/>redact or quarantine<br/>+ one event per exchange"]
+    tls["Decrypt<br/>TLS"] --> parse["Parse<br/>MCP, A2A, SSE"] --> corr["Correlate<br/>trace, taint"] --> decide["Decide<br/>18 rules"] --> act["Act + log<br/>one event each"]
 ```
 
 1. **Decrypt.** nftables sends TCP 443 to mitmproxy. Outbound, the gateway mints certificates
