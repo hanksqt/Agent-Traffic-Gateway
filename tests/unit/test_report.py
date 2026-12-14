@@ -219,4 +219,7 @@ def test_cli_run_arguments(argv: list[str], message: str) -> None:
     from agw.corpus.cli import app
 
     r = CliRunner().invoke(app, ["run", *argv])
-    assert r.exit_code != 0 and message in " ".join(r.output.split())
+    # Typer forces a styled terminal on GitHub Actions: colors, box borders and wrapping split
+    # the message, so compare without them and without whitespace
+    text = re.sub(r"\x1b\[[0-9;]*m|[│╭╮╰╯─\s]", "", r.output)
+    assert r.exit_code != 0 and re.sub(r"\s", "", message) in text
