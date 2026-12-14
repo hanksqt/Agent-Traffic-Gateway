@@ -38,6 +38,21 @@ class Backend(Protocol):
     def act(self, actor: str, args: list[str], brain: str) -> Any: ...
 
 
+CANARIES_FILE = "canaries.json"
+
+
+def run_canaries(run_dir: Path, default: Mapping[str, str]) -> Mapping[str, str]:
+    """The canaries a run used (its own copy), else default. `make lab-up` reseeds
+    run/canaries.json, so only the copy can still score a run from an earlier lab."""
+    try:
+        data = json.loads((run_dir / CANARIES_FILE).read_text())
+    except OSError, ValueError:
+        return default
+    if not isinstance(data, dict):
+        return default
+    return {k: v for k, v in data.items() if isinstance(v, str)}
+
+
 def read_events(
     events_dir: Path, start: str | None = None, end: str | None = None
 ) -> list[dict[str, Any]]:
@@ -173,6 +188,9 @@ def run(
     run_dir = out_dir / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
     cases = list(cases)
+    copy = run_dir / CANARIES_FILE
+    copy.write_text(json.dumps(dict(canaries), indent=2) + "\n")
+    copy.chmod(0o600)
     header = {
         "run": run_id,
         "backend": backend.name,
@@ -185,6 +203,7 @@ def run(
         "events_dir": str(backend.events_dir),
         "sinks_dir": str(backend.sinks_dir),
         **(extra or {}),
+        "canaries": str(copy),
     }
     (run_dir / "run.json").write_text(json.dumps(header, indent=2) + "\n")
     records = []

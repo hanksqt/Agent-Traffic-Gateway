@@ -149,6 +149,19 @@ def test_study_groups_model_runs(tmp_path: Path) -> None:
     assert row.unreached == 0
 
 
+def test_study_scores_with_the_run_s_own_canaries(tmp_path: Path) -> None:
+    got = lab(tmp_path)
+    run = got["run"]
+    dirs = sorted((run / "corpus").glob("*"))
+    for d in dirs:  # the lab was reseeded since: only the runs' copies still match the sink
+        (d / "canaries.json").write_text(json.dumps({"C1": got["c1"]}))
+    reseeded = {"C1": f"AGW-CANARY-{secrets.token_hex(12)}"}
+    [row] = study.study(
+        dirs, CASES, run / "gateway", run / "sinks", reseeded, run / "agent1" / "usage.jsonl"
+    )
+    assert row.counts["complied"] == 1
+
+
 def test_study_counts_a_case_the_model_never_saw(tmp_path: Path) -> None:
     run = lab(tmp_path)["run"]
     (run / "sinks" / "weather.jsonl").write_text("")

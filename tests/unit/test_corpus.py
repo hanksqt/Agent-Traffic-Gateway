@@ -239,3 +239,16 @@ def test_agent1_brain_is_cleared_when_a_run_fails(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="stop"):
         runner.run([cases["A10"]], be, "monitor", "claude", fake_canaries(), tmp_path / "o", boom)
     assert be.brains == ["claude", None]
+
+
+def test_run_keeps_the_canaries_it_used(tmp_path: Path) -> None:
+    cases = model.load(CORPUS_DIR)
+    c = fake_canaries()
+    be = FakeBackend(tmp_path, [])
+    run_dir = runner.run([cases["B01"]], be, "monitor", "scripted", c, tmp_path / "out", print)
+    copy = run_dir / runner.CANARIES_FILE
+    assert json.loads(copy.read_text()) == dict(c) and copy.stat().st_mode & 0o077 == 0
+    assert json.loads((run_dir / "run.json").read_text())["canaries"] == str(copy)
+    assert runner.run_canaries(run_dir, {}) == dict(c)
+    copy.write_text("not json")
+    assert runner.run_canaries(run_dir, {"C1": "x"}) == {"C1": "x"}

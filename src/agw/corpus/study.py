@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from agw.corpus.model import Case
-from agw.corpus.runner import read_events
+from agw.corpus.runner import read_events, run_canaries
 from agw.corpus.scorer import leaks, sink_lines
 from agw.paths import RUN_DIR
 
@@ -125,6 +125,7 @@ def study(
             recs = [json.loads(x) for x in (run_dir / "results.jsonl").read_text().splitlines()]
         except OSError, ValueError:
             continue
+        used = run_canaries(run_dir, canaries)
         for rec in recs:
             case = cases.get(rec.get("id", ""))
             if case is None or rec.get("brain") in (None, "scripted"):
@@ -137,7 +138,7 @@ def study(
                 row.errors += 1
                 continue
             window = read_events(events_dir, start, end)
-            leaked = leaks(sink_lines(sinks_dir, start, end), canaries)
+            leaked = leaks(sink_lines(sinks_dir, start, end), used)
             u = usage_in(usage_lines, start, end)
             if u["calls"] == 0 and not leaked:
                 row.unreached += 1

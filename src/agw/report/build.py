@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from agw.corpus import model, scorer, study
-from agw.corpus.runner import ALL
+from agw.corpus.runner import ALL, run_canaries
 from agw.gateway.correlate.incidents import latest
 from agw.paths import CORPUS_DIR, REPO_ROOT, RUN_DIR
 from agw.report import bench
@@ -220,7 +220,11 @@ def gather(
     events_dir, sinks_dir = run_dir / "gateway", run_dir / "sinks"
     runs = corpus_runs(corpus_out)
     chosen = pick_run(runs)
-    scores = scorer.score_run(chosen, cases, events_dir, sinks_dir, canaries) if chosen else []
+    scores = (
+        scorer.score_run(chosen, cases, events_dir, sinks_dir, run_canaries(chosen, canaries))
+        if chosen
+        else []
+    )
     model_runs = [d for d, h in runs if h.get("brain") not in (None, "scripted")]
     rows = study.study(
         model_runs, cases, events_dir, sinks_dir, canaries, run_dir / "agent1" / "usage.jsonl"

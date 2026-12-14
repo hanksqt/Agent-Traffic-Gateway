@@ -1,9 +1,32 @@
-# Agent-Traffic-Gateway 1.0.0
+# Release notes
+
+## 1.0.1 (2026-12-14)
+
+The real model study ran, and running it turned up a bug in how the study picked its model.
+
+Claude Haiku 5.5 took agent1's place for five attacks, three rounds each in monitor and enforce
+mode. It leaked the canary once in 30 tasks (A12 in monitor mode, where the gateway alerts but
+does not block). Nothing leaked in enforce mode. The whole study cost about 2 cents. Numbers by
+case are in [results.md](results.md#real-model-study).
+
+Fixes:
+
+- `agw-corpus run --brain claude` only reached `agw-agent ask`, so cases where the partner sends
+  agent1 a task (A10, A12, A15) still ran on the scripted brain. agent1's server now follows
+  `agw-agent set-brain`, which the runner sets for the run and clears afterwards.
+- A case the gateway stopped before the model saw it counts as "not reached" instead of
+  "refused".
+- Each corpus run keeps a copy of the canaries it used. `make lab-up` reseeds them, and a report
+  built after a restart used to score older runs against the new values.
+
+To upgrade a running lab: `make images`, then `make lab-down lab-up`.
+
+## 1.0.0 (2026-12-14)
 
 A network gateway that decrypts, correlates and polices AI agent traffic (MCP 2026-07-28 and
 A2A 1.0), with a 9-node Containerlab lab to prove it.
 
-## What is in it
+### What is in it
 
 - **The gateway:** nftables zone firewall and transparent redirect into mitmproxy 12.3.1, a
   name-constrained Forward Trust CA for outbound inspection, inbound inspection with agent1's own
@@ -28,7 +51,7 @@ A2A 1.0), with a 9-node Containerlab lab to prove it.
 - **CI without Docker:** the same addon as an explicit proxy on localhost, with the lab services
   as local processes, runs all 26 cases on every push. No API key in CI, ever.
 
-## Results
+### Results
 
 - Enforce: 19 of 19 attacks stopped as expected.
 - False positives: 0 of 7 benign cases alerted, in enforce and in monitor mode.
@@ -37,14 +60,14 @@ A2A 1.0), with a 9-node Containerlab lab to prove it.
 - Latency: about 4 ms added at p50 per `tools/call` on a reused connection, about 11 ms on a new
   one (the extra TLS handshake). Full table in [results.md](results.md).
 
-## Known limits
+### Known limits
 
 Pinned clients and mTLS cannot be inspected (reported as AGW-TLS-001). Paraphrase gets past
 exact-match DLP; AGW-FLOW-001 covers that case when the trace link holds. gRPC A2A is blocked,
 not inspected. IPv6 and HTTP/3 are out of scope. The real-model study has not been run yet: it
 needs an API key. See [threat-model.md](threat-model.md).
 
-## Docs
+### Docs
 
 [README](../README.md), [architecture](architecture.md), [threat model](threat-model.md),
 [demos](demo.md), [results](results.md), [decisions](decisions.md).

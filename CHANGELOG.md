@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 (2026-12-14)
 
 - Real model study run with claude-haiku-5-5: 30 tasks, one leak (A12 in monitor mode), about 0.02 USD.
 - Fix: `--brain` now reaches agent1's A2A server too (`agw-agent set-brain`), so A2A cases in a model run use the model.
 - Model study counts "not reached" when the gateway stopped an attack before agent1's model saw it.
+- Fix: each corpus run keeps the canaries it used, so a report built after `make lab-up` still scores older runs correctly.
 
 ## 1.0.0 (2026-12-14)
 
