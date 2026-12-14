@@ -18,6 +18,7 @@ from agw.gateway import dns, nft, state
 from agw.gateway import pins as pinlib
 from agw.gateway.correlate.incidents import latest
 from agw.gateway.events import now_iso
+from agw.gateway.inventory import INVENTORY
 from agw.gateway.parsers.a2a import card_hash_input
 from agw.gateway.policy import loader
 from agw.gateway.policy.model import Policy, PolicyError
@@ -596,3 +597,82 @@ def incidents_show(
         )
     tree.add(str(rec.get("summary")))
     Console().print(tree)
+
+
+@app.command("inventory")
+def inventory(
+    state_dir: StateDirOpt = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Agents, MCP servers and A2A peers the gateway has seen (saved every 10 s)."""
+    path = _state_dir(state_dir) / INVENTORY
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except OSError:
+        raise _fail(f"no inventory yet at {path}") from None
+    except ValueError as e:
+        raise _fail(f"inventory {path} is damaged: {e}") from e
+    if as_json:
+        typer.echo(json.dumps(doc, indent=2))
+        return
+    from rich.console import Console
+    from rich.table import Table
+
+    def yes(v: Any) -> str:
+        return "yes" if v else "[bold red]no[/]"
+
+    con = Console()
+    if not con.is_terminal:
+        con = Console(width=160)  # docker exec without a tty: do not squeeze to 80 columns
+    t = Table(
+        "identity",
+        "ip",
+        "registered",
+        "protocols",
+        "LLM",
+        "servers",
+        "DNS only",
+        title=f"Agents (updated {doc.get('updated_at')})",
+    )
+    for a in doc.get("agents") or []:
+        t.add_row(
+            a["identity"],
+            a.get("ip") or "-",
+            yes(a.get("registered")),
+            ", ".join(a.get("protocols") or []),
+            ", ".join(a.get("llm_endpoints") or {}),
+            ", ".join(a.get("servers") or {}),
+            ", ".join(a.get("dns_only") or []),
+        )
+    con.print(t)
+    t = Table(
+        "host", "registered", "server", "versions", "tools", "pins", "clients", title="MCP servers"
+    )
+    for s in doc.get("mcp_servers") or []:
+        name = f"{s.get('server_name') or '?'} {s.get('server_version') or ''}".strip()
+        tools = s.get("tool_count")
+        t.add_row(
+            s["host"],
+            yes(s.get("registered")),
+            name,
+            ", ".join(s.get("supported_versions") or []) or "-",
+            "-" if tools is None else str(tools),
+            s.get("pin_status") or "-",
+            ", ".join(s.get("clients") or {}),
+        )
+    con.print(t)
+    t = Table(
+        "peer", "host", "registered", "direction", "card", "skills", "pinned", title="A2A peers"
+    )
+    for p in doc.get("a2a_peers") or []:
+        card = f"{p.get('card_name') or '?'} {p.get('card_version') or ''}".strip()
+        t.add_row(
+            p["peer"],
+            p.get("host") or "-",
+            yes(p.get("registered")),
+            ", ".join(p.get("direction") or []),
+            card,
+            ", ".join(p.get("skills") or []),
+            p.get("pinned") or "-",
+        )
+    con.print(t)

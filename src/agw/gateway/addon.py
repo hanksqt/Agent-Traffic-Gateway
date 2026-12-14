@@ -9,6 +9,8 @@ stream inspector. A failure inside the pipeline is AGW-SYS-001 and fails closed 
 trust. Every exchange feeds the incident tracker.
 """
 
+import asyncio
+import contextlib
 import functools
 import json
 import logging
@@ -31,6 +33,7 @@ from agw.gateway.correlate import trace
 from agw.gateway.correlate.incidents import Incident, Incidents, Step
 from agw.gateway.correlate.taint import TaintConfig, TaintStore
 from agw.gateway.events import EventWriter, new_event, now_iso
+from agw.gateway.inventory import INVENTORY, DnsLog, Inventory
 from agw.gateway.parsers import a2a, jsonrpc, mcp, sse
 from agw.gateway.parsers.classify import classify
 from agw.gateway.parsers.headers import Headers
@@ -52,6 +55,9 @@ log = logging.getLogger(__name__)
 LOG_DIR = Path("/var/log/agw")
 EVENTS_FILE = LOG_DIR / "events.jsonl"
 INCIDENTS = "incidents.jsonl"  # beside the events file
+DNS_LOG = "dnsmasq.log"  # dnsmasq's query log, in the same directory
+SAVE_EVERY = 10.0  # seconds between inventory saves
+AGENT_KINDS = ("agent", "unregistered")
 CAPTURE_DIR = LOG_DIR / "capture"
 TRACEPARENT = re.compile(r"^[0-9a-f]{2}-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
 JSONRPC_KINDS = frozenset({"mcp", "a2a-jsonrpc"})
@@ -183,6 +189,7 @@ class Gateway:
         events_file: Path = EVENTS_FILE,
         state_dir: Path = STATE_DIR,
         incidents_file: Path | None = None,
+        dns_log: Path | None = None,
         capture_dir: Path = CAPTURE_DIR,
         ready_file: Path | None = READY_FILE,
         addressing_file: Path = CONTAINER_ADDRESSING,
@@ -207,6 +214,12 @@ class Gateway:
         self.incidents = Incidents(self._write_incident)
         self.taint: TaintStore | None = None
         self._generation: str | None = None
+        # Discovery: kept across state resets, saved every 10 s and on shutdown
+        self.inventory = Inventory.load(state_dir / INVENTORY)
+        self.dns_log = DnsLog(
+            dns_log or events_file.with_name(DNS_LOG), self.inventory.dns_position
+        )
+        self._saver: asyncio.Task[None] | None = None
 
     def env(self) -> Env:
         """The current policy and the registry built from it (rebuilt after a reload)."""
@@ -270,10 +283,35 @@ class Gateway:
         if self.ready_file is not None:
             self.ready_file.parent.mkdir(parents=True, exist_ok=True)
             self.ready_file.touch()
+        with contextlib.suppress(RuntimeError):  # no event loop: tests drive save_inventory
+            self._saver = asyncio.get_running_loop().create_task(self._save_loop())
 
     def done(self) -> None:
+        if self._saver is not None:
+            self._saver.cancel()
+        self.save_inventory()
         self.writer.close()
         self.incident_writer.close()
+
+    async def _save_loop(self) -> None:
+        while True:
+            await asyncio.sleep(SAVE_EVERY)
+            self.save_inventory()
+
+    def save_inventory(self) -> None:
+        """Read new dnsmasq queries, then write the inventory if anything changed."""
+        try:
+            reg = self.env().registry
+            for q in self.dns_log.read():
+                src = reg.source(q.src)
+                if src.kind in AGENT_KINDS:
+                    self.inventory.dns(src.identity, q.src, src.registered, q)
+            if self.dns_log.position != self.inventory.dns_position:
+                self.inventory.dns_position = self.dns_log.position
+                self.inventory.dirty = True
+            self.inventory.save()
+        except Exception:  # discovery must never take the proxy down
+            log.exception("inventory save failed")
 
     def client_disconnected(self, client: connection.Client) -> None:
         self._denied.discard(client.id)
@@ -338,6 +376,10 @@ class Gateway:
         # Decided before any HTTP: from here the gateway only relays bytes. A passthrough-only
         # name is never decrypted, whoever asks for it.
         data.ignore_connection = True
+        if src.kind in AGENT_KINDS and reg.service(sni).kind == "llm" and sni:
+            self._note(
+                self.inventory.agent, src.identity, ip, src.registered, "https", None, sni, sni
+            )
         hits: list[Hit | None] = []
         if not allowed:
             evidence = {
@@ -454,6 +496,7 @@ class Gateway:
         except Exception as e:
             self._pipeline_failed(flow, "request", e, event_id)
             return
+        self._note(self._discover, x, env)
         flow.metadata["agw_hits"] = hits
         flow.metadata["agw_request_hits"] = len(hits)
         d = decide(hits, x.mode)
@@ -641,6 +684,7 @@ class Gateway:
         out = ReplyReview()
         method = self._single(x)
         enforce = x.mode == "enforce"
+        self._note(self.inventory.mcp_result, self._host(x), method, reply.result)
         if method == "tools/list":
             review = mcp_rules.review_list(x, mcp.parse_result(reply.result), env)
             out.hits += review.hits
@@ -693,7 +737,13 @@ class Gateway:
             # 304 has no body: nothing new to compare
             card = self._json(body)
             if isinstance(card, dict):
-                hits += a2a_rules.review_card(x, card, env)
+                found = a2a_rules.review_card(x, card, env)
+                hits += found
+                peer = a2a_rules.peer_of(x) or self._host(x)
+                pinned = (
+                    "changed" if found else "pinned" if peer in env.bundle.pins.a2a else "unpinned"
+                )
+                self._note(self.inventory.card, peer, card, pinned)
         elif x.cls.kind == "a2a-jsonrpc" and reply is not None and reply.result is not None:
             hits += a2a_rules.response_injection(x, reply.result, env)
         if x.cls.kind != "mcp":
@@ -822,6 +872,52 @@ class Gateway:
             span = x.notes.get("span_id")
             return {"trace.id": x.trace_id, **({"span.id": span} if span else {})}
         return trace_fields(headers)
+
+    # --- discovery --------------------------------------------------------------------------
+
+    @staticmethod
+    def _note(fn: Callable[..., Any], *args: Any) -> None:
+        """Inventory bookkeeping: a failure there is logged, never fatal."""
+        try:
+            fn(*args)
+        except Exception:
+            log.exception("inventory update failed")
+
+    @staticmethod
+    def _host(x: Exchange) -> str:
+        return x.sni or x.host or x.dst_ip or "unknown"
+
+    @staticmethod
+    def _pin_status(env: Env, server: str) -> str:
+        if server not in env.bundle.pins.mcp:
+            return "unpinned"
+        if any(k.startswith(f"mcp:{server}/") for k in env.state.quarantines()):
+            return "quarantined"
+        return "pinned"
+
+    def _discover(self, x: Exchange, env: Env) -> None:
+        """Who talked to what, registered or not (PROJECT_SPEC.md Phase 10)."""
+        inv, host, svc = self.inventory, self._host(x), x.service
+        known = svc.id if svc.kind is not None else None
+        if a2a_rules.inbound(x):
+            inv.peer(x.src.identity, x.src_ip, x.src.kind == "peer", "inbound")
+            inv.agent(svc.id, x.dst_ip, True, "a2a")
+            if x.src.kind in AGENT_KINDS:  # an unregistered A2A client is an agent too
+                inv.agent(x.src.identity, x.src_ip, False, "a2a", svc.id, host)
+            return
+        if x.src.kind not in AGENT_KINDS:
+            return
+        llm = host if svc.kind == "llm" else None
+        # Servers by registered id; an unregistered MCP server or A2A peer by its host
+        server = known or (host if x.cls.protocol in ("mcp", "a2a") else None)
+        inv.agent(x.src.identity, x.src_ip, x.src.registered, x.cls.protocol, server, host, llm)
+        if x.cls.kind == "mcp":
+            registered = svc.kind == "mcp"
+            status = self._pin_status(env, svc.id) if registered else "unpinned"
+            inv.mcp_server(host, svc.id if registered else None, registered, x.src.identity, status)
+        elif x.cls.protocol == "a2a":
+            registered = svc.kind == "a2a"
+            inv.peer(svc.id if registered else host, host, registered, "outbound")
 
     # --- incidents --------------------------------------------------------------------------
 

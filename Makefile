@@ -5,7 +5,7 @@ SHELL := /bin/bash
 
 .PHONY: help preflight sync lint test pki images lab-up lab-down lab-status ci \
 	mode events corpus check-p0 check-p1 check-p2 check-p3 check-p4 check-p5 check-p6 check-p7 \
-	check-p8 check-p9
+	check-p8 check-p9 check-p10
 
 help:
 	@grep -E '^[a-z0-9-]+:' Makefile | cut -d: -f1 | sort | tr '\n' ' '; echo
@@ -128,3 +128,8 @@ check-p9:
 	uv run agw-corpus score --require-all
 	$(INCIDENT) | uv run python scripts/check_incident.py --method heuristic
 	@echo "check-p9: PASS"
+
+check-p10:
+	uv run pytest tests/unit/test_inventory.py
+	uv run pytest -m lab tests/lab/test_p10_discovery.py -s
+	@echo "check-p10: PASS"

@@ -136,6 +136,15 @@ at the bottom of each section.
 | B88 | 9 | `incidents.jsonl` sits beside `events.jsonl` (container `/var/log/agw`, host `run/gateway`), rotated on gateway start like the events file | One log directory, as Section 3.14 places both |
 | B89 | 9 | `check-p9` runs A10 alone, checks its incident, then A11, A12, B03, B04 and checks the last incident (`scripts/check_incident.py`) | `incidents show --last` after all five would only see A12 |
 | B90 | 9 | MCP events take `trace.id` from `params._meta.traceparent` when there is no traceparent header | MCP carries trace context in the body (Section 2.8 item 2); incidents group by it |
+| B91 | 10 | The inventory survives `agwctl state reset` and lab restarts (`run/state/gateway/inventory.json`); the lab check proves freshness with `last_seen` after the test start | It records what was seen, not policy state; corpus cases reset state at every start |
+| B92 | 10 | An MCP server's name and version come from `serverInfo` in any result's `_meta`, not only `server/discover` | 2026-07-28 servers attach it to every result, and `mcp-call` skips discover in pinned mode (B57), as in A01 |
+| B93 | 10 | Agents are sources of kind agent or unregistered, plus local agents that receive inbound A2A; an inbound A2A source is an A2A peer (registered or not). MCP servers and registered peers are never agents | Matches the three tables the spec names; the collector calling agent1 is an unknown peer |
+| B94 | 10 | The addon reads the dnsmasq query log on each 10 s save, from where it stopped, whole lines only, starting over after truncation or replacement; times come from the log lines (year from the clock) | The log is only readable inside the gateway (B23); its own times say when the lookup happened |
+| B95 | 10 | MCP pin status is `pinned`, `quarantined` (an active quarantine for that server) or `unpinned`; a peer's card is `pinned`, `changed` (AGW-A2A-002 on it) or `unpinned` | What an operator needs to act on |
+| B96 | 10 | The inventory saver is an asyncio task started in `running` and stopped in `done` (with a last save) | mitmproxy runs hooks on its event loop; tests call `save_inventory` directly |
+| B97 | 10 | AGW-DSC-001 dedup (Phase 8, `seen.json`) already meets task 3: once per identity until `agwctl state reset` | No new code needed |
+| B98 | 10 | DNS lookups of single-label names and PTR lookups are not inventory entries, and the DNS reader starts at the end of the log when no position was saved (the position is saved in the inventory) | A node resolving its own hostname is not a destination; a new inventory must not report old lookups as never connected to |
+| B99 | 10 | An unregistered A2A client calling a local agent is recorded as an agent (unregistered) and as an inbound A2A peer; an agent's "servers" lists unregistered MCP servers and peers by host | The collector is both an unknown agent and an unknown peer; "servers contacted" must include the shadow server |
 
 ## [verify] items
 
