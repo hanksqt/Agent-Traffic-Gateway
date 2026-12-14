@@ -76,6 +76,7 @@ class Env:
     registry: Registry
     state: GatewayState
     now: Callable[[], float] | None = None
+    taint: Any = None  # correlate.taint.TaintStore, when the gateway keeps one
 
     @property
     def policy(self):  # noqa: ANN201 - Policy, without an import cycle in type checkers
@@ -99,6 +100,8 @@ class Env:
             return None
         if situation == "list" and act == "block":
             act = "remove"  # a tools/list entry is filtered out, the rest of the list goes on
+        if situation == "response" and act == "block":
+            act = "redact"  # the request already went upstream: its answer is replaced
         mon = cfg.monitor.pick(lower) if cfg.monitor else "alert"
         return Hit(rule_id, cfg.name, cfg.severity, act, mon, evidence, response)
 

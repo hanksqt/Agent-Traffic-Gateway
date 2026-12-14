@@ -2,6 +2,7 @@
 No proxy, no network."""
 
 import json
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -43,6 +44,7 @@ def make_gw(tmp_path: Path) -> Callable[..., Gateway]:
         g = Gateway(
             policy_dir=policy_dir,
             events_file=tmp_path / "log" / "events.jsonl",
+            incidents_file=tmp_path / "log" / "incidents.jsonl",
             state_dir=state,
             capture_dir=tmp_path / "log" / "capture",
             ready_file=tmp_path / "run" / "ready",
@@ -79,6 +81,7 @@ def flow(
     dst_ip: str | None = None,
 ) -> http.HTTPFlow:
     f = tflow.tflow()
+    f.request.timestamp_start = time.time()  # steps are ordered by it
     name = sni or HOSTS[dst]
     f.client_conn.peername = (node_ip(src), 40000)
     f.client_conn.sni = name

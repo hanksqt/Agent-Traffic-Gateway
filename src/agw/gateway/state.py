@@ -181,6 +181,12 @@ class GatewayState:
         temp = _read_json(self.state_dir / TLS_TEMP, {})
         self._tls_temp = temp if isinstance(temp, dict) else {}
 
+    @property
+    def generation(self) -> str:
+        """Changes on every `agwctl state reset`: in-memory stores tied to it start over."""
+        self._sync()
+        return self._generation or ""
+
     def observed_tools(self, server: str) -> dict[str, dict[str, Any]]:
         self._sync()
         return dict(self._tools.get(server, {}))

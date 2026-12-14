@@ -17,6 +17,7 @@ REQUEST_RULES: tuple[Rule, ...] = (
     mcp.quarantined_call,  # AGW-MCP-003, AGW-MCP-004
     a2a.injection,  # AGW-A2A-003
     dlp.outbound,  # AGW-DLP-001
+    dlp.tainted,  # AGW-DLP-002
     sys.parse_failure,  # AGW-SYS-001
     discovery.unregistered,  # AGW-DSC-001
 )

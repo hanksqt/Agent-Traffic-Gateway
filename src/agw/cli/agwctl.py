@@ -16,6 +16,7 @@ import yaml
 from agw import __version__, addressing
 from agw.gateway import dns, nft, state
 from agw.gateway import pins as pinlib
+from agw.gateway.correlate.incidents import latest
 from agw.gateway.events import now_iso
 from agw.gateway.parsers.a2a import card_hash_input
 from agw.gateway.policy import loader
@@ -34,6 +35,8 @@ from agw.paths import (
 
 EVENTS_FILE = Path("/var/log/agw/events.jsonl")
 HOST_EVENTS_FILE = RUN_DIR / "gateway" / "events.jsonl"
+INCIDENTS_FILE = Path("/var/log/agw/incidents.jsonl")
+HOST_INCIDENTS_FILE = RUN_DIR / "gateway" / "incidents.jsonl"
 HOST_STATE_DIR = RUN_DIR / "state" / "gateway"
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 SINCE = re.compile(r"^(\d+)([smhd])$")
@@ -61,6 +64,8 @@ app.add_typer(pin_app, name="pin")
 app.add_typer(pins_app, name="pins")
 app.add_typer(state_app, name="state")
 app.add_typer(overlay_app, name="overlay")
+incidents_app = typer.Typer(no_args_is_help=True, help="Incidents: related steps, one chain.")
+app.add_typer(incidents_app, name="incidents")
 
 
 def _default_addressing() -> Path:
@@ -502,3 +507,92 @@ def overlay_set(name: str, policy_dir: PolicyDirOpt = None, state_dir: StateDirO
 def overlay_clear(state_dir: StateDirOpt = None) -> None:
     state.write_overlay(_state_dir(state_dir), None)
     typer.echo("overlay cleared")
+
+
+IncidentsFileOpt = Annotated[Path | None, typer.Option("--file", help="Default: auto.")]
+
+
+def _incidents(path: Path | None) -> list[dict[str, Any]]:
+    f = path or (INCIDENTS_FILE if INCIDENTS_FILE.exists() else HOST_INCIDENTS_FILE)
+    if not f.exists():
+        return []
+    with f.open(encoding="utf-8") as fh:
+        return latest(fh)
+
+
+def _get(rec: dict[str, Any], dotted: str) -> Any:
+    node: Any = rec
+    for part in dotted.split("."):
+        node = node.get(part) if isinstance(node, dict) else None
+    return node
+
+
+@incidents_app.command("list")
+def incidents_list(
+    file: IncidentsFileOpt = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Every incident, oldest first."""
+    rows = _incidents(file)
+    if as_json:
+        typer.echo(json.dumps(rows, indent=2))
+        return
+    if not rows:
+        typer.echo("no incidents")
+        return
+    from rich.console import Console
+    from rich.table import Table
+
+    t = Table("id", "opened", "method", "outcome", "severity", "steps", "summary")
+    for r in rows:
+        t.add_row(
+            _get(r, "incident.id"),
+            r.get("opened_at"),
+            _get(r, "correlation.method"),
+            r.get("outcome"),
+            r.get("severity") or "-",
+            str(len(r.get("steps") or [])),
+            r.get("summary"),
+        )
+    Console().print(t)
+
+
+@incidents_app.command("show")
+def incidents_show(
+    incident_id: Annotated[str | None, typer.Argument(help="An incident id.")] = None,
+    last: Annotated[bool, typer.Option("--last", help="The incident opened last.")] = False,
+    file: IncidentsFileOpt = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """One incident as a tree of its steps."""
+    if (incident_id is None) == (not last):
+        raise _fail("give an incident id or --last")
+    rows = _incidents(file)
+    if last:
+        rec = rows[-1] if rows else None
+    else:
+        rec = next((r for r in rows if _get(r, "incident.id") == incident_id), None)
+    if rec is None:
+        raise _fail("no such incident" if incident_id else "no incidents")
+    if as_json:
+        typer.echo(json.dumps(rec, indent=2))
+        return
+    from rich.console import Console
+    from rich.tree import Tree
+
+    head = (
+        f"{_get(rec, 'incident.id')}  {rec.get('outcome')}  severity {rec.get('severity')}  "
+        f"{_get(rec, 'correlation.method')} ({_get(rec, 'correlation.confidence')})"
+    )
+    tree = Tree(head)
+    if trace_id := _get(rec, "trace.id"):
+        tree.add(f"trace {trace_id}")
+    steps = tree.add(f"{len(rec.get('steps') or [])} steps")
+    for st in rec.get("steps") or []:
+        rules = ", ".join(st.get("rules") or []) or "-"
+        steps.add(
+            f"{st.get('ts')}  {st.get('action')}  {st.get('src')} -> {st.get('dst')}  "
+            f"{st.get('decision')}  [{rules}]"
+        )
+    tree.add(str(rec.get("summary")))
+    Console().print(tree)

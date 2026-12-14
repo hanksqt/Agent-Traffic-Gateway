@@ -10,9 +10,10 @@ from mitmproxy import options, tls
 from mitmproxy.proxy.context import Context
 from mitmproxy.test import tflow
 
-from agw.gateway.addon import Gateway, SseRecorder
+from agw.gateway.addon import Gateway
 from agw.gateway.events import get
 from agw.gateway.state import set_capture
+from agw.gateway.stream import SseInspector
 from tests.addon.conftest import TP, TRACE, events, flow, last, mcp_flow, node_ip, run
 
 
@@ -121,9 +122,11 @@ def test_sse_streams_unchanged_and_is_captured(tmp_path: Path, mon: Gateway) -> 
     reply(f, b"", ctype="text/event-stream")
     mon.responseheaders(f)
     rec = f.response.stream
-    assert isinstance(rec, SseRecorder)
+    assert isinstance(rec, SseInspector)  # the reply goes to lower trust: inspected
     chunks = [b'data: {"a":1}\r\n\r\n', b'data: {"b":', b"2}\r\n\r\n", b""]
-    assert [rec(c) for c in chunks] == chunks
+    out = [rec(c) for c in chunks]
+    assert out[1] == b""  # held until the event is complete
+    assert b"".join(out) == b"".join(chunks)  # clean events pass byte for byte
     mon.response(f)
     e = last(mon)
     assert get(e, "http.response.body.bytes") == sum(map(len, chunks))

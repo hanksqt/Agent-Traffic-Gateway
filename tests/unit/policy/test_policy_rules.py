@@ -320,3 +320,60 @@ def test_unregistered_once_per_identity(env: Env) -> None:
     assert discovery.unregistered(x, env) == [None]
     assert ids(discovery.unregistered(mcpx(env, "agent1", "kb", "tools/list"), env)) == []
     assert discovery.unregistered(ex(env, "agent2", "kb", method="GET", path="/"), env) == []
+
+
+# --- AGW-FLOW-001 and AGW-DLP-002 (Phase 9) ---------------------------------------------------
+
+
+def test_confidential_by_marker_or_secret(env: Env) -> None:
+    from agw.gateway.rules import flow
+
+    marked = flow.confidential(env, flow.result_items({"text": "Classification: RESTRICTED"}))
+    assert marked is not None and marked.markers == ("Classification: RESTRICTED",)
+    secret = flow.confidential(env, flow.result_items({"text": f"ref {canary()}"}))
+    assert secret is not None and secret.markers == () and len(secret.matches) == 1
+    lowercase = {"classification": "CONFIDENTIAL", "title": "VPN runbook"}  # a search hit
+    assert flow.confidential(env, flow.result_items(lowercase)) is None
+
+
+def test_flow_by_link(env: Env) -> None:
+    from agw.gateway.correlate.trace import Origin
+    from agw.gateway.rules import flow
+
+    x = mcpx(env, "agent1", "kb", "tools/call", {"name": "read_doc", "arguments": {}})
+    conf = flow.confidential(env, flow.result_items({"text": f"ref {canary()}"}))
+    origin = Origin("internet", "fieldops", "agent1", 0.0, "e1")
+    hit = flow.flow(x, env, conf, "trace", origin, "read_doc")
+    assert hit is not None and hit.action == "withhold" and hit.response == "withhold"
+    assert hit.evidence["origin_zone"] == "internet" and canary()[:11] not in str(hit.evidence)
+    heur = flow.flow(x, env, conf, "heuristic", origin, "read_doc")
+    assert heur is not None and heur.action == "alert"
+    assert flow.flow(x, env, conf, None, None, "read_doc") is None
+    assert flow.flow(x, env, None, "trace", origin, "read_doc") is None
+    corr = {**env.bundle.policy.correlation, "flow_requires_trace": False}
+    env.bundle = replace(env.bundle, policy=replace(env.bundle.policy, correlation=corr))
+    loose = flow.flow(x, env, conf, "heuristic", origin, "read_doc")
+    assert loose is not None and loose.action == "withhold"
+
+
+def test_taint_rules_need_a_store_and_a_direction(env: Env) -> None:
+    from agw.gateway.correlate.taint import TaintStore
+    from agw.gateway.rules.dlp import detectors
+
+    text = "site 4 backup tunnel restarts after the carrier liaison confirms the circuit number"
+    args = {"name": "get_forecast", "arguments": {"city": "Ottawa", "notes": text}}
+    out = mcpx(env, "agent1", "weather", "tools/call", args)
+    assert ids(dlp.tainted(out, env)) == []  # no store
+    env.taint = TaintStore(detectors(env.bundle.policy.dlp))
+    assert ids(dlp.tainted(out, env)) == []  # nothing recorded
+    env.taint.register("agent1", [text], "kb.read_doc", None)
+    [hit] = dlp.tainted(out, env)
+    assert hit.rule_id == "AGW-DLP-002" and hit.response == "tool_error" and hit.action == "redact"
+    up = mcpx(
+        env, "agent1", "tickets", "tools/call", {"name": "add_comment", "arguments": {"text": text}}
+    )
+    assert ids(dlp.tainted(up, env)) == []  # toward higher trust
+    reply_to_partner = a2a(env, "fieldops", "agent1", "status?")
+    [hit] = dlp.response_taint(reply_to_partner, [text], env)
+    assert hit.response == "a2a" and hit.action == "redact"
+    assert dlp.response_taint(a2a(env, "agent1", "fieldops", "hi"), [text], env) == []

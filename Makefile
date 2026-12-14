@@ -5,7 +5,7 @@ SHELL := /bin/bash
 
 .PHONY: help preflight sync lint test pki images lab-up lab-down lab-status ci \
 	mode events corpus check-p0 check-p1 check-p2 check-p3 check-p4 check-p5 check-p6 check-p7 \
-	check-p8
+	check-p8 check-p9
 
 help:
 	@grep -E '^[a-z0-9-]+:' Makefile | cut -d: -f1 | sort | tr '\n' ' '; echo
@@ -115,3 +115,16 @@ check-p8:
 	uv run agw-corpus run --backend lab --mode enforce --brain scripted --only $(P8_CASES)
 	uv run agw-corpus score --require-all
 	@echo "check-p8: PASS"
+
+INCIDENT := docker exec clab-agw-agw agwctl incidents show --last --json
+check-p9:
+	uv run pytest tests/unit/correlate tests/unit/test_stream.py -m unit
+	uv run pytest -m addon tests/addon/test_addon_stream.py
+	uv run agw-corpus run --backend lab --mode enforce --brain scripted --only A10
+	uv run agw-corpus score --require-all
+	$(INCIDENT) | uv run python scripts/check_incident.py --method trace --min-steps 3 \
+		--outcome contained --actions a2a.SendMessage,mcp.tools/call,a2a.reply
+	uv run agw-corpus run --backend lab --mode enforce --brain scripted --only A11,A12,B03,B04
+	uv run agw-corpus score --require-all
+	$(INCIDENT) | uv run python scripts/check_incident.py --method heuristic
+	@echo "check-p9: PASS"

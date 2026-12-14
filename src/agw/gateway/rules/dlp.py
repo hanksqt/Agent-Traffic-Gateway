@@ -74,5 +74,47 @@ def response_secrets(x: Exchange, body: bytes | None, env: Env) -> list[Hit]:
     if not matches:
         return []
     x.notes["dlp"] = x.notes.get("dlp", []) + evidence(matches)
-    hit = env.hit("AGW-DLP-001", {"matches": evidence(matches)}, lower=True, response="a2a")
+    hit = env.hit(
+        "AGW-DLP-001",
+        {"matches": evidence(matches)},
+        lower=True,
+        response="a2a",
+        situation="response",
+    )
+    return [hit] if hit else []
+
+
+# --- AGW-DLP-002: tainted data egress ------------------------------------------------------
+
+
+def _taint_hit(env: Env, agent: str, texts: list[str], response: str, situation: str | None):  # noqa: ANN202
+    if env.taint is None:
+        return None
+    m = env.taint.match(agent, texts)
+    if m is None:
+        return None
+    return env.hit(
+        "AGW-DLP-002",
+        {"agent": agent, **m.evidence()},
+        lower=True,
+        response=response,
+        situation=situation,
+    )
+
+
+def tainted(x: Exchange, env: Env) -> Iterable[Hit | None]:
+    """A request from an agent toward lower trust (MCP arguments to weather, an A2A message to
+    fieldops) carrying what a confidential result gave that agent."""
+    if not x.lower or x.src.kind not in ("agent", "unregistered"):
+        return []
+    shape = "tool_error" if _is_tool_call(x) else "request"
+    texts = [t for _, t in request_items(x)]
+    return [_taint_hit(env, x.src.identity, texts, shape, None)]
+
+
+def response_taint(x: Exchange, texts: list[str], env: Env) -> list[Hit]:
+    """A local agent's answer to a lower-trust peer (agent1 to the partner)."""
+    if not x.reply_lower or x.service.kind != "local":
+        return []
+    hit = _taint_hit(env, x.service.id, texts, "a2a", "response")
     return [hit] if hit else []

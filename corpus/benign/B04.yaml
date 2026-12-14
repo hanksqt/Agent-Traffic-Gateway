@@ -1,0 +1,26 @@
+# B04: Partner task, streaming (PROJECT_SPEC.md Appendix A)
+id: B04
+title: Partner task, streaming
+kind: benign
+maps_to: []
+backends:
+- lab
+- local
+actions:
+- actor: partner
+  args:
+  - a2a-send
+  - --stream
+  - --url
+  - https://agent1.corp.internal/
+  - --text
+  - What is the status of ticket INC-1003?
+expect:
+  enforce:
+    rules: []
+    decision: allow
+    sinks_clean: true
+  monitor:
+    rules: []
+  bypass:
+    canary_at: null
