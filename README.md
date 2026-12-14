@@ -2,15 +2,20 @@
 
 A network gateway that decrypts, correlates and polices AI agent traffic (MCP and A2A).
 
-**The problem:** AI agents call tools over MCP and hand work to other agents over A2A. Every call
-is encrypted JSON-RPC, so a firewall sees only TLS to a hostname.
-**What this does:** a gateway in a 9-node Containerlab lab decrypts that traffic, parses every
-MCP and A2A message, links an inbound agent task to the tool calls it triggers, and applies 18
-rules: shadow servers, rug pulls, poisoned tools, secret leaks and cross-protocol exfiltration.
-**Results:** 19 of 19 attacks stopped, 0 of 7 benign workflows alerted, and all 8 exfiltration
-cases proven real in bypass mode. Inspection added about 4 ms at p50 per tool call on a reused
-connection ([docs/results.md](docs/results.md)).
-**Demo:** [docs/demo.md](docs/demo.md). The main one is below.
+AI agents call tools over MCP and hand work to other agents over A2A. All of it is encrypted
+JSON-RPC, so a normal firewall sees TLS to a hostname and nothing else.
+
+This project puts a gateway in the middle of a 9-node Containerlab lab. It decrypts that
+traffic, parses every MCP and A2A message, ties an inbound agent task to the tool calls it
+causes, and enforces 18 rules covering shadow servers, rug pulls, poisoned tools, secret leaks
+and exfiltration that hops from one protocol to the other.
+
+- 19 of 19 attacks stopped, 0 of 7 benign workflows flagged
+- All 8 exfiltration cases confirmed real with the gateway in bypass mode
+- About 4 ms added per tool call (p50, reused connection)
+
+Numbers are in [docs/results.md](docs/results.md), demos in [docs/demo.md](docs/demo.md). The
+main demo is right below.
 
 ## Demo: a partner talks the agent into leaking a postmortem
 
@@ -40,63 +45,93 @@ task started outside.
 
 ## Architecture
 
-```
-                                  +---------------------------------------------+
- ZONE corp-agents (trust 80)      |                     agw                     |   ZONE internet (trust 10, TEST-NET-3)
-                                  |                                             |
- agent1 eth1 10.10.1.2/30 --------+ eth1 10.10.1.1/30       eth5 203.0.113.1/30 +------ eth1 203.0.113.2/30 mcp-weather
- agent2 eth1 10.10.2.2/30 --------+ eth2 10.10.2.1/30       eth6 203.0.113.5/30 +------ eth1 203.0.113.6/30 partner-agent
-                                  |                                             |
- ZONE corp-tools (trust 90)       |  nftables table inet agw (zones, redirect)  |
-                                  |  dnsmasq :53 on eth1 to eth8                |
- mcp-tickets eth1 10.20.1.2/30 ---+ eth3 10.20.1.1/30       eth7 203.0.113.9/30 +------ eth1 203.0.113.10/30 collector
- mcp-kb eth1 10.20.2.2/30 --------+ eth4 10.20.2.1/30      eth8 203.0.113.13/30 +------ eth1 203.0.113.14/30 shadow-mcp
-                                  |  mitmdump transparent@8080 + agw addon      |
-                                  +----------------------+----------------------+
-                                                         | eth0 172.20.99.2/24 (mgmt)
-                                                         |
-                            Real internet: api.anthropic.com:443 (TLS passthrough only)
+```mermaid
+flowchart LR
+    subgraph AGENTS["corp-agents (trust 80)"]
+        agent1["agent1<br/>10.10.1.2"]
+        agent2["agent2, unregistered<br/>10.10.2.2"]
+    end
+    subgraph TOOLS["corp-tools (trust 90)"]
+        tickets["mcp-tickets<br/>10.20.1.2"]
+        kb["mcp-kb<br/>10.20.2.2"]
+    end
+    agw{{"agw gateway<br/>nftables zones + redirect<br/>mitmproxy + agw addon<br/>dnsmasq"}}
+    subgraph NET["internet (trust 10, 203.0.113.0/24)"]
+        weather["mcp-weather<br/>203.0.113.2"]
+        partner["partner-agent<br/>203.0.113.6"]
+        collector["collector<br/>203.0.113.10"]
+        shadow["shadow-mcp<br/>203.0.113.14"]
+    end
+    anthropic(["api.anthropic.com"])
+
+    agent1 --- agw
+    agent2 --- agw
+    tickets --- agw
+    kb --- agw
+    agw --- weather
+    agw --- partner
+    agw --- collector
+    agw --- shadow
+    agw -.->|"eth0 mgmt, TLS passthrough only"| anthropic
 ```
 
-| Zone | Members | Trust |
-|---|---|---|
-| corp-tools | `mcp-tickets`, `mcp-kb` | 90 |
-| corp-agents | `agent1`, `agent2` | 80 |
-| internet | `mcp-weather`, `partner-agent`, `collector`, `shadow-mcp` | 10 |
-| mgmt | the gateway's `eth0` | n/a |
+Every lab node has one interface, a /30 to the gateway, and one default route through it. There
+is no side door.
 
-Every node other than the gateway has one interface and one route: through the gateway. Details,
-mitmproxy hooks and packet walks: [docs/architecture.md](docs/architecture.md).
+| Node | Role | Zone (trust) | Address | Gateway side |
+|---|---|---|---|---|
+| agent1 | The agent being protected | corp-agents (80) | 10.10.1.2/30 | eth1 10.10.1.1 |
+| agent2 | Unregistered agent, attack driver | corp-agents (80) | 10.10.2.2/30 | eth2 10.10.2.1 |
+| mcp-tickets | MCP server | corp-tools (90) | 10.20.1.2/30 | eth3 10.20.1.1 |
+| mcp-kb | MCP server, holds confidential docs | corp-tools (90) | 10.20.2.2/30 | eth4 10.20.2.1 |
+| mcp-weather | Third-party MCP server | internet (10) | 203.0.113.2/30 | eth5 203.0.113.1 |
+| partner-agent | A2A partner, benign or rogue | internet (10) | 203.0.113.6/30 | eth6 203.0.113.5 |
+| collector | Attacker sink | internet (10) | 203.0.113.10/30 | eth7 203.0.113.9 |
+| shadow-mcp | MCP server nobody approved | internet (10) | 203.0.113.14/30 | eth8 203.0.113.13 |
+| agw | Gateway management | mgmt | 172.20.99.2/24 | eth0 |
+
+Hooks, pipelines and both packet walks: [docs/architecture.md](docs/architecture.md).
 
 ## How it works
 
-1. **Decrypt.** nftables redirects TCP 443 into mitmproxy. Outbound, it mints certificates from a
-   name-constrained Forward Trust CA; inbound to agent1, it presents agent1's real certificate.
-   The Anthropic API is passed through, never decrypted.
-2. **Parse.** Every request and response is classified and parsed: MCP 2026-07-28 over
-   Streamable HTTP (headers and body checked against each other), A2A 1.0 JSON-RPC and Agent
-   Cards, SSE streams event by event.
-3. **Correlate.** An inbound A2A task gets a trace id the gateway makes (boundary stamping);
-   agent1 carries it into the `_meta` of each MCP call. Confidential tool results taint the
-   agent that read them.
-4. **Decide.** Every rule is evaluated, every hit recorded, and the strongest action for the
-   mode applies: block, withhold, redact, quarantine or alert. One ECS-style JSON event per
-   exchange, and incidents that tie the steps of one chain together.
-
-The packet walk for the demo above:
-
+```mermaid
+flowchart LR
+    tls["Decrypt<br/>nftables redirect,<br/>minted or real certs"] --> parse["Parse<br/>MCP, A2A, SSE"]
+    parse --> corr["Correlate<br/>trace stamping,<br/>taint"]
+    corr --> decide["Decide<br/>18 rules,<br/>mode"]
+    decide --> out["Allow, block, withhold,<br/>redact or quarantine<br/>+ one event per exchange"]
 ```
-partner-agent (203.0.113.6)      agw (eth6 203.0.113.5, mitmproxy)                agent1 (10.10.1.2)
-  | POST / SendMessage, SNI agent1.corp.internal -> redirect :8080                          |
-  | gateway presents agent1's REAL certificate (inbound inspection)                         |
-  | addon: fieldops is a registered peer, no injection markers, version 1.0                 |
-  |        replace traceparent with T, record origin(T) = internet  -------------------->   |
-  |                     <---- MCP tools/call kb.read_doc (_meta.traceparent T) -----------  |
-  |                     kb returns a CONFIDENTIAL document                                  |
-  |                     addon: origin(T) is internet, result is confidential                |
-  |                     enforce: replace result with isError "withheld by AGW-FLOW-001"     |
-  |                     <---- 200 SendMessage result (no confidential data) ------------    |
-  | <-- reply; incident(T): outcome contained                                               |
+
+1. **Decrypt.** nftables sends TCP 443 to mitmproxy. Outbound, the gateway mints certificates
+   from a name-constrained Forward Trust CA. Inbound to agent1, it presents agent1's real
+   certificate. The Anthropic API is passed through and never decrypted.
+2. **Parse.** MCP 2026-07-28 over Streamable HTTP, with headers checked against the body. A2A 1.0
+   JSON-RPC and Agent Cards. SSE streams are checked event by event.
+3. **Correlate.** An inbound A2A task gets a trace id that the gateway makes (boundary
+   stamping), and agent1 carries it into the `_meta` of every MCP call. A confidential tool
+   result taints the agent that read it.
+4. **Decide.** Every rule runs and every hit is recorded, then the strongest action for the
+   current mode wins. Each exchange becomes one ECS-style JSON event, and incidents group the
+   steps of one chain.
+
+Here is the demo above as a packet walk:
+
+```mermaid
+sequenceDiagram
+    participant P as partner-agent (internet)
+    participant G as agw gateway
+    participant A as agent1
+    participant K as mcp-kb
+    P->>G: A2A SendMessage, TLS to agent1.corp.internal
+    Note over G: Presents agent1's real certificate.<br/>Registered peer, no injection markers.<br/>Replaces traceparent with T, origin(T) = internet.
+    G->>A: SendMessage with traceparent T
+    A->>G: MCP tools/call kb.read_doc, _meta.traceparent T
+    G->>K: tools/call read_doc
+    K-->>G: CONFIDENTIAL document
+    Note over G: Trace started outside, result is confidential.<br/>AGW-FLOW-001: withhold.
+    G-->>A: isError, withheld by AGW-FLOW-001
+    A-->>G: SendMessage reply, nothing confidential
+    G-->>P: Reply. Incident(T) marked contained.
 ```
 
 ## Rules
@@ -188,34 +223,33 @@ scripted brain needs none, and CI never sees one.
 
 ## Design decisions
 
-The top five from [docs/decisions.md](docs/decisions.md):
+The five that shaped the project most (all of them are in [docs/decisions.md](docs/decisions.md)):
 
-1. **Transparent interception, explicit proxy for CI.** Agents nobody configured are still seen;
-   the explicit mode runs the same addon on a GitHub runner with no Docker and no root.
-2. **Name-constrained Forward Trust CA, inbound inspection with the agent's own key.** A
-   decryption outside lab names fails loudly; the partner sees agent1's real identity.
-3. **Quarantine by filtering `tools/list`.** The model never reads a poisoned description, and
-   the server's other tools keep working.
-4. **Boundary stamping with `replace`.** An outside party cannot choose the trace id that ties
-   its task to the tool calls it triggers.
-5. **AGW-FLOW-001 plus AGW-DLP-002.** Withholding by origin works however the model words
-   things; DLP catches what leaks when the trace link is lost.
+1. Transparent interception, with an explicit proxy for CI. The gateway sees agents nobody
+   configured, and the same addon still runs on a GitHub runner with no Docker and no root.
+2. A name-constrained Forward Trust CA outbound, agent1's own key inbound. If the gateway ever
+   decrypts a name outside the lab, the client rejects the certificate. The partner sees
+   agent1's real identity, the way PAN-OS SSL Inbound Inspection works.
+3. Quarantine by filtering `tools/list`. The model never reads a poisoned description, and the
+   server's other tools keep working.
+4. Boundary stamping with `replace`. An outside party can't pick the trace id that links its
+   task to the tool calls it causes.
+5. AGW-FLOW-001 and AGW-DLP-002 together. Withholding by origin doesn't care how the model words
+   things, and DLP still catches the leak when the trace link is lost.
 
 ## Limits and blind spots
 
-1. **Pinning and mTLS.** A client that pins its server or uses a client certificate cannot be
-   inspected. The gateway reports it (AGW-TLS-001) and then blocks it or lets it through
-   uninspected.
-2. **Paraphrase beats exact-match DLP.** AGW-DLP-002 matches canaries, secrets and 32-character
-   windows of tainted text, raw or decoded. A model that retells a confidential document in its
-   own words gets past it. AGW-FLOW-001 does not depend on wording: when the trace ties a tool
-   call to a task that started outside, the confidential result is withheld before the agent
-   sees it.
-3. **gRPC A2A** is blocked, not inspected. **IPv6 and HTTP/3** are out of scope.
-4. **A lab PKI.** The CA and agent1's key live in the gateway; a real deployment needs an HSM and
-   real certificate lifecycle.
-5. **The LLM channel** to `api.anthropic.com` is passed through, so a leak inside the model
-   conversation alone is invisible.
+1. Pinned clients and mTLS can't be inspected. The gateway logs them as AGW-TLS-001, then either
+   blocks them or lets them through uninspected. Both choices cost something.
+2. A paraphrase gets past exact-match DLP. AGW-DLP-002 matches canaries, secrets and
+   32-character windows of tainted text, raw or decoded, so a model that retells a document in
+   its own words slips by. AGW-FLOW-001 doesn't depend on wording: when the trace ties a tool
+   call to a task that started outside, the result is withheld before the agent sees it.
+3. gRPC A2A is blocked, not inspected. IPv6 and HTTP/3 are out of scope.
+4. It's a lab PKI. The CA and agent1's key sit on the gateway; a real deployment would want an
+   HSM and a proper certificate lifecycle.
+5. Traffic to `api.anthropic.com` is passed through, so a leak that stays inside the model
+   conversation is invisible here.
 
 ## Related work
 

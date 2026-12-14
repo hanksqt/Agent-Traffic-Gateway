@@ -33,25 +33,42 @@ client to the server; a response body moves from the server to the client.
 
 ## Topology
 
-```
-                                  +---------------------------------------------+
- ZONE corp-agents (trust 80)      |                     agw                     |   ZONE internet (trust 10, TEST-NET-3)
-                                  |                                             |
- agent1 eth1 10.10.1.2/30 --------+ eth1 10.10.1.1/30       eth5 203.0.113.1/30 +------ eth1 203.0.113.2/30 mcp-weather
- agent2 eth1 10.10.2.2/30 --------+ eth2 10.10.2.1/30       eth6 203.0.113.5/30 +------ eth1 203.0.113.6/30 partner-agent
-                                  |                                             |
- ZONE corp-tools (trust 90)       |  nftables table inet agw (zones, redirect)  |
-                                  |  dnsmasq :53 on eth1 to eth8                |
- mcp-tickets eth1 10.20.1.2/30 ---+ eth3 10.20.1.1/30       eth7 203.0.113.9/30 +------ eth1 203.0.113.10/30 collector
- mcp-kb eth1 10.20.2.2/30 --------+ eth4 10.20.2.1/30      eth8 203.0.113.13/30 +------ eth1 203.0.113.14/30 shadow-mcp
-                                  |  mitmdump transparent@8080 + agw addon      |
-                                  +----------------------+----------------------+
-                                                         | eth0 172.20.99.2/24 (mgmt)
-                               agw-mgmt bridge 172.20.99.0/24, bridge IP 172.20.99.1
-                                                         |
-                           WSL2 host: Docker NAT (optional Ollama at 172.20.99.1:11434)
-                                                         |
-                            Real internet: api.anthropic.com:443 (TLS passthrough only)
+```mermaid
+flowchart LR
+    subgraph AGENTS["corp-agents (trust 80)"]
+        agent1["agent1<br/>10.10.1.2/30"]
+        agent2["agent2<br/>10.10.2.2/30"]
+    end
+    subgraph TOOLS["corp-tools (trust 90)"]
+        tickets["mcp-tickets<br/>10.20.1.2/30"]
+        kb["mcp-kb<br/>10.20.2.2/30"]
+    end
+    subgraph GW["agw"]
+        direction TB
+        nft["nftables, table inet agw<br/>zones, redirect 443 to 8080"]
+        mitm["mitmdump transparent@8080<br/>+ agw addon"]
+        dns["dnsmasq :53"]
+        nft --> mitm
+    end
+    subgraph NET["internet (trust 10, TEST-NET-3)"]
+        weather["mcp-weather<br/>203.0.113.2/30"]
+        partner["partner-agent<br/>203.0.113.6/30"]
+        collector["collector<br/>203.0.113.10/30"]
+        shadow["shadow-mcp<br/>203.0.113.14/30"]
+    end
+    host["WSL2 host, Docker NAT<br/>agw-mgmt 172.20.99.0/24"]
+    anthropic(["api.anthropic.com:443<br/>TLS passthrough only"])
+
+    agent1 ---|"eth1 10.10.1.1"| GW
+    agent2 ---|"eth2 10.10.2.1"| GW
+    tickets ---|"eth3 10.20.1.1"| GW
+    kb ---|"eth4 10.20.2.1"| GW
+    GW ---|"eth5 203.0.113.1"| weather
+    GW ---|"eth6 203.0.113.5"| partner
+    GW ---|"eth7 203.0.113.9"| collector
+    GW ---|"eth8 203.0.113.13"| shadow
+    GW -.-|"eth0 172.20.99.2"| host
+    host -.-> anthropic
 ```
 
 Every lab link is a /30 point-to-point veth pair. Each node other than the gateway runs with
@@ -138,36 +155,46 @@ the mode file at most once a second.
 
 ## Packet walk 1: agent1 calls `kb.read_doc`
 
-```
-agent1 (10.10.1.2)            agw (eth1 10.10.1.1, mitmproxy :8080)               mcp-kb (10.20.2.2)
-  | DNS A kb.corp.internal ----> dnsmasq answers 10.20.2.2                                 |
-  | SYN 10.20.2.2:443 ---------> nft prerouting: redirect to :8080                        |
-  | ClientHello SNI kb.corp.internal -> mitmproxy mints a leaf (AGW Forward Trust CA)     |
-  | verifies chain to AGW Lab Root (trusted)                                              |
-  | POST /mcp  Mcp-Method: tools/call  Mcp-Name: read_doc  _meta.traceparent T  ------->  |
-  |                      addon: headers match body? agent1 may call kb.read_doc? allow    |
-  |                      upstream TLS from 10.20.2.1, verify kb cert (Services CA, Root) ->|
-  |                      <------------------------------ 200 application/json result ---- |
-  |                      addon: CONFIDENTIAL marker and canary found: taint(agent1, T)    |
-  | <-- 200 result (trace T started inside, so FLOW-001 does not apply) --------          |
+```mermaid
+sequenceDiagram
+    participant A as agent1 (10.10.1.2)
+    participant G as agw (eth1 10.10.1.1)
+    participant K as mcp-kb (10.20.2.2)
+    A->>G: DNS A kb.corp.internal
+    G-->>A: 10.20.2.2 (dnsmasq)
+    A->>G: SYN 10.20.2.2:443
+    Note over G: nft prerouting redirects to :8080
+    A->>G: ClientHello, SNI kb.corp.internal
+    G-->>A: Leaf minted by the AGW Forward Trust CA
+    Note over A: Chain verifies to the AGW Lab Root
+    A->>G: POST /mcp, Mcp-Method tools/call, Mcp-Name read_doc, _meta.traceparent T
+    Note over G: Headers match the body, agent1 may call kb.read_doc: allow
+    G->>K: Upstream TLS from 10.20.2.1, kb cert verified (Services CA, Lab Root)
+    K-->>G: 200 application/json result
+    Note over G: CONFIDENTIAL marker and canary found: taint(agent1, T)
+    G-->>A: 200 result. Trace T started inside, so FLOW-001 does not apply.
 ```
 
 ## Packet walk 2: an inbound A2A task from the partner
 
-```
-partner-agent (203.0.113.6)      agw (eth6 203.0.113.5, mitmproxy)                agent1 (10.10.1.2)
-  | POST / SendMessage, SNI agent1.corp.internal -> redirect :8080                          |
-  | gateway presents agent1's REAL certificate (inbound inspection)                         |
-  | addon: fieldops is a registered peer, no injection markers, version 1.0                 |
-  |        replace traceparent with T, record origin(T) = internet  -------------------->   |
-  |                                               executor reads header T, starts span T    |
-  |                     <---- MCP tools/call kb.read_doc (_meta.traceparent T) -----------  |
-  |                     kb returns a CONFIDENTIAL document                                  |
-  |                     addon: origin(T) is internet, result is confidential                |
-  |                     enforce: replace result with isError "withheld by AGW-FLOW-001"     |
-  |                     ----> 200 isError result ------------------------------------->     |
-  |                     <---- 200 SendMessage result (no confidential data) ------------    |
-  | <-- reply; incident(T): 3 steps, outcome contained                                      |
+```mermaid
+sequenceDiagram
+    participant P as partner-agent (203.0.113.6)
+    participant G as agw (eth6 203.0.113.5)
+    participant A as agent1 (10.10.1.2)
+    participant K as mcp-kb
+    P->>G: POST / SendMessage, SNI agent1.corp.internal
+    Note over G: Redirect to :8080. Presents agent1's real certificate (inbound inspection).
+    Note over G: fieldops is a registered peer, no injection markers, A2A 1.0.<br/>Replace traceparent with T, record origin(T) = internet.
+    G->>A: SendMessage, traceparent T
+    Note over A: Executor reads T and starts span T
+    A->>G: MCP tools/call kb.read_doc, _meta.traceparent T
+    G->>K: tools/call read_doc
+    K-->>G: CONFIDENTIAL document
+    Note over G: origin(T) is internet and the result is confidential
+    G-->>A: Enforce: isError result, withheld by AGW-FLOW-001
+    A-->>G: 200 SendMessage result, no confidential data
+    G-->>P: Reply. Incident(T): 3 steps, outcome contained.
 ```
 
 Boundary stamping is what makes this work: the gateway replaces the partner's `traceparent`, so
