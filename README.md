@@ -296,4 +296,9 @@ tests/               unit, addon, e2e_local and lab tests
 docs/                architecture, threat model, demos, results, decisions
 ```
 
+<!--
+**[![M8ven Score](https://m8ven.ai/badge/mcp/hanksqt-agent-traffic-gateway-32ktzt?v=7c8b382c88a91e113606d6370f730662)](https://m8ven.ai/mcp/hanksqt-agent-traffic-gateway-32ktzt?s=readme)
+-->
+License: MIT ([LICENSE](LICENSE)). The full build plan is [PROJECT SPEC.md](PROJECT SPEC.md).
+
 License: MIT ([LICENSE](LICENSE)). The full build plan is [PROJECT_SPEC.md](PROJECT_SPEC.md).
